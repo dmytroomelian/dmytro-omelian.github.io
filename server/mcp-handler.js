@@ -2,13 +2,16 @@ require('./loadEnv');
 
 const packageJson = require('../package.json');
 const {
+  createBookshelfEntry,
   createReadingListEntry,
   createHttpError,
+  deleteBookshelfEntry,
   deleteReadingListEntry,
   getAllPostViews,
   getBookshelfEntries,
   getBlogCommentCounts,
   getReadingListEntries,
+  updateBookshelfEntry,
 } = require('./db');
 const {
   createExcerpt,
@@ -216,6 +219,74 @@ const TOOL_DEFINITIONS = [
           default: false,
         },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'add_missing_bookshelf_books',
+    title: 'Add missing bookshelf books',
+    description: 'Create missing bookshelf entries (backlog by default) only when normalized title+author is not already present. Requires an admin API key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        books: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 50,
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', minLength: 1, maxLength: 200 },
+              author: { type: 'string', minLength: 1, maxLength: 200 },
+              status: { type: 'string', enum: ['active', 'want_to_read', 'backlog'], default: 'backlog' },
+              isOnline: { type: 'boolean', default: false },
+              url: { type: 'string', maxLength: 2000 },
+              sortOrder: { type: 'integer', default: 0 },
+              tags: { type: 'array', items: { type: 'string' }, maxItems: 50 },
+              internalNotes: { type: 'string', maxLength: 20000 },
+            },
+            required: ['title', 'author'],
+            additionalProperties: false,
+          },
+        },
+        dryRun: { type: 'boolean', default: false },
+      },
+      required: ['books'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'update_bookshelf_book',
+    title: 'Update bookshelf book',
+    description: 'Update one bookshelf entry by numeric id. Requires an admin API key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'integer', minimum: 1 },
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        author: { type: 'string', minLength: 1, maxLength: 200 },
+        status: { type: 'string', enum: ['active', 'want_to_read', 'backlog'] },
+        isOnline: { type: 'boolean' },
+        url: { type: ['string', 'null'], maxLength: 2000 },
+        sortOrder: { type: 'integer' },
+        tags: { type: 'array', items: { type: 'string' }, maxItems: 50 },
+        internalNotes: { type: 'string', maxLength: 20000 },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'delete_bookshelf_books',
+    title: 'Delete bookshelf books',
+    description: 'Delete bookshelf entries by numeric id. Defaults to a dry run and requires an admin API key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'integer', minimum: 1 } },
+        dryRun: { type: 'boolean', default: true },
+      },
+      required: ['ids'],
       additionalProperties: false,
     },
   },
@@ -771,7 +842,7 @@ function negotiateProtocolVersion(requestedVersion) {
 function getServerInstructions() {
   return [
     'Use this server as public context about Dmytro Omelian.',
-    'Private bookshelf notes and reading-list write tools are available only when the request includes a valid admin API key.',
+    'Private bookshelf notes and bookshelf/reading-list write tools are available only when the request includes a valid admin API key.',
     'Prefer exact dates and distinguish between blog posts, reading notes, and career timeline items.',
     'If information is not present in the resources or tool results, say so instead of guessing.',
   ].join(' ');
@@ -1109,6 +1180,192 @@ function formatReadingListBookLine(book) {
   return `- ${book.year}: **${book.title}** — ${book.author} (${book.slug})`;
 }
 
+function getBookshelfDuplicateKey(book) {
+  return getReadingListDuplicateKey(book);
+}
+
+function createBookshelfBookReference(book) {
+  return {
+    id: book.id ?? null,
+    title: book.title,
+    author: book.author,
+    status: book.status || 'backlog',
+    isOnline: Boolean(book.isOnline),
+    url: book.url || null,
+    sortOrder: Number.isInteger(book.sortOrder) ? book.sortOrder : 0,
+    tags: Array.isArray(book.tags) ? book.tags : [],
+  };
+}
+
+function normalizeBookshelfTags(tags, fieldName) {
+  if (tags === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(tags)) {
+    throw createHttpError(400, `${fieldName} must be an array.`);
+  }
+
+  if (tags.length > 50) {
+    throw createHttpError(400, `${fieldName} can include at most 50 tags.`);
+  }
+
+  const normalizedTags = tags.map((tag, index) =>
+    normalizeRequiredText(tag, `${fieldName}[${index}]`, { maxLength: 100 })
+  );
+
+  return [...new Set(normalizedTags.map((tag) => tag.toLowerCase()))];
+}
+
+function normalizeBookshelfPayload(book, index) {
+  if (!book || typeof book !== 'object' || Array.isArray(book)) {
+    throw createHttpError(400, `books[${index}] must be an object.`);
+  }
+
+  const status = book.status === undefined ? 'backlog' : String(book.status);
+  if (!['active', 'want_to_read', 'backlog'].includes(status)) {
+    throw createHttpError(400, `books[${index}].status is invalid.`);
+  }
+
+  const tags = normalizeBookshelfTags(book.tags, `books[${index}].tags`);
+
+  return {
+    title: normalizeRequiredText(book.title, `books[${index}].title`, { maxLength: 200 }),
+    author: normalizeRequiredText(book.author, `books[${index}].author`, { maxLength: 200 }),
+    status,
+    isOnline: normalizeBoolean(book.isOnline, false),
+    url: normalizeOptionalText(book.url, `books[${index}].url`, { maxLength: 2000 }) || null,
+    sortOrder: normalizeOptionalInteger(book.sortOrder, `books[${index}].sortOrder`) ?? 0,
+    tags,
+    internalNotes: normalizeOptionalText(book.internalNotes, `books[${index}].internalNotes`, { maxLength: 20000 }) || '',
+  };
+}
+
+async function addMissingBookshelfBooks(args = {}, context = {}) {
+  ensurePrivateMcpAccess(context.headers);
+  if (!Array.isArray(args.books) || args.books.length === 0 || args.books.length > 50) {
+    throw createHttpError(400, 'books must be an array with 1 to 50 books.');
+  }
+
+  const dryRun = normalizeBoolean(args.dryRun, false);
+  const existingBooks = await getBookshelfEntries({ includeInternalNotes: true });
+  const booksByKey = new Map(existingBooks.map((book) => [getBookshelfDuplicateKey(book), book]));
+  const skipped = [];
+  const candidates = [];
+
+  args.books.forEach((book, index) => {
+    const payload = normalizeBookshelfPayload(book, index);
+    const duplicateKey = getBookshelfDuplicateKey(payload);
+    if (booksByKey.has(duplicateKey)) {
+      skipped.push({
+        index,
+        reason: 'title_author_match',
+        input: createBookshelfBookReference(payload),
+        existingBook: createBookshelfBookReference(booksByKey.get(duplicateKey)),
+      });
+      return;
+    }
+    candidates.push({ index, payload });
+    booksByKey.set(duplicateKey, payload);
+  });
+
+  const created = [];
+  const failed = [];
+  if (!dryRun) {
+    for (const candidate of candidates) {
+      try {
+        const book = await createBookshelfEntry(candidate.payload);
+        created.push({ index: candidate.index, book: createBookshelfBookReference(book) });
+      } catch (error) {
+        failed.push({ index: candidate.index, input: candidate.payload, error: error.message });
+      }
+    }
+  }
+
+  const wouldCreate = candidates.map(({ index, payload }) => ({
+    index,
+    book: createBookshelfBookReference(payload),
+  }));
+  return createToolResult({
+    text: dryRun
+      ? `Would create ${wouldCreate.length} missing bookshelf book(s); skipped ${skipped.length}.`
+      : `Created ${created.length} missing bookshelf book(s); skipped ${skipped.length}; failed ${failed.length}.`,
+    structuredContent: {
+      dryRun,
+      requestedCount: args.books.length,
+      createdCount: created.length,
+      skippedCount: skipped.length,
+      failedCount: failed.length,
+      wouldCreate: dryRun ? wouldCreate : [],
+      created,
+      skipped,
+      failed,
+    },
+  });
+}
+
+async function updateBookshelfBook(args = {}, context = {}) {
+  ensurePrivateMcpAccess(context.headers);
+  const id = normalizeRequiredInteger(args.id, 'id', { min: 1 });
+  const editableFields = ['title', 'author', 'status', 'isOnline', 'url', 'sortOrder', 'tags', 'internalNotes'];
+  const payload = Object.fromEntries(editableFields
+    .filter((field) => Object.prototype.hasOwnProperty.call(args, field))
+    .map((field) => [field, args[field]]));
+  if (payload.tags !== undefined) {
+    payload.tags = normalizeBookshelfTags(payload.tags, 'tags');
+  }
+  if (Object.keys(payload).length === 0) {
+    throw createHttpError(400, 'At least one editable field is required.');
+  }
+  const updatedBook = await updateBookshelfEntry(id, payload);
+  if (!updatedBook) {
+    throw createHttpError(404, `Bookshelf entry ${id} was not found.`);
+  }
+  return createToolResult({
+    text: `Updated **${updatedBook.title}** — ${updatedBook.author}.`,
+    structuredContent: { book: createBookshelfBookReference(updatedBook) },
+  });
+}
+
+async function deleteBookshelfBooks(args = {}, context = {}) {
+  ensurePrivateMcpAccess(context.headers);
+  if (!Array.isArray(args.ids) || args.ids.length === 0 || args.ids.length > 50) {
+    throw createHttpError(400, 'ids must be an array with 1 to 50 ids.');
+  }
+  const ids = [...new Set(args.ids.map((id, index) =>
+    normalizeRequiredInteger(id, `ids[${index}]`, { min: 1 })
+  ))];
+  const dryRun = normalizeBoolean(args.dryRun, true);
+  const existingBooks = await getBookshelfEntries({ includeInternalNotes: true });
+  const booksById = new Map(existingBooks.map((book) => [book.id, book]));
+  const matched = ids.filter((id) => booksById.has(id)).map((id) => createBookshelfBookReference(booksById.get(id)));
+  const skipped = ids.filter((id) => !booksById.has(id)).map((id) => ({ id, reason: 'not_found' }));
+  const deleted = [];
+  const failed = [];
+  if (!dryRun) {
+    for (const book of matched) {
+      try {
+        if (await deleteBookshelfEntry(book.id)) deleted.push(book);
+        else skipped.push({ id: book.id, reason: 'already_deleted' });
+      } catch (error) {
+        failed.push({ book, error: error.message });
+      }
+    }
+  }
+  return createToolResult({
+    text: dryRun
+      ? `Would delete ${matched.length} bookshelf book(s); skipped ${skipped.length}.`
+      : `Deleted ${deleted.length} bookshelf book(s); skipped ${skipped.length}; failed ${failed.length}.`,
+    structuredContent: {
+      dryRun,
+      wouldDelete: dryRun ? matched : [],
+      deleted,
+      skipped,
+      failed,
+    },
+  });
+}
+
 async function addMissingReadingListBooks(args = {}, context = {}) {
   ensurePrivateMcpAccess(context.headers);
 
@@ -1422,6 +1679,18 @@ async function deleteReadingListBooks(args = {}, context = {}) {
 }
 
 async function callTool(name, args = {}, context = {}) {
+  if (name === 'add_missing_bookshelf_books') {
+    return addMissingBookshelfBooks(args, context);
+  }
+
+  if (name === 'update_bookshelf_book') {
+    return updateBookshelfBook(args, context);
+  }
+
+  if (name === 'delete_bookshelf_books') {
+    return deleteBookshelfBooks(args, context);
+  }
+
   if (name === 'add_missing_reading_list_books') {
     return addMissingReadingListBooks(args, context);
   }
@@ -1661,6 +1930,21 @@ function buildDocsPayload(requestUrl) {
         required: true,
         headers: ['x-admin-key', 'Authorization: Bearer <admin-key>'],
         toolCalls: [
+          {
+            name: 'add_missing_bookshelf_books',
+            arguments: {
+              books: [{ title: 'The Art of Learning', author: 'Josh Waitzkin' }],
+              dryRun: true,
+            },
+          },
+          {
+            name: 'update_bookshelf_book',
+            arguments: { id: 1, status: 'active' },
+          },
+          {
+            name: 'delete_bookshelf_books',
+            arguments: { ids: [1], dryRun: true },
+          },
           {
             name: 'add_missing_reading_list_books',
             arguments: {
