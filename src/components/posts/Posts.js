@@ -8,6 +8,15 @@ import './Posts.css';
 
 export const posts = [
     {
+        id: 19,
+        slug: "how-to-keep-writing",
+        title: "How to keep writing",
+        author: "Dima Omelian",
+        date: "November 17, 2026",
+        preview: "Reflections on a habit I want to keep",
+        externalUrl: "https://www.learnedanyway.com/p/how-to-keep-writing",
+    },
+    {
         id: 18,
         slug: "my-monthly-wlog-in-sf-26-days",
         title: "My wlog in SF: October, 2026",
