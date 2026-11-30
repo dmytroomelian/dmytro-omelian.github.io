@@ -131,9 +131,14 @@ function About() {
         <div className='about-me-container'>
             <section className="about-hero">
                 <h1><span aria-hidden="true">👋</span> hi, i&apos;m <strong>Dima</strong></h1>
-                <p className="about-intro">
-                    are you afraid? no, curious
-                </p>
+                <figure className="about-quote">
+                    <blockquote className="about-quote-text">
+                        are you afraid? no, curious
+                    </blockquote>
+                    <figcaption className="about-quote-source">
+                        — The Curious Case of Benjamin Button
+                    </figcaption>
+                </figure>
                 <p className="about-intro">
                     my background is in software (ex-<a href="https://aisdr.com/" target="_blank" rel="noopener noreferrer">aisdr</a> [yc s23],{' '}
                     <a href="https://www.huawei.com/en/" target="_blank" rel="noopener noreferrer">huawei</a>,{' '}

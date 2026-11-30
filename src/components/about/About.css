@@ -28,6 +28,28 @@
   color: var(--muted);
 }
 
+.about-quote {
+  margin: 26px 0 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--line-strong);
+}
+
+.about-quote-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.about-quote-source {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 .about-intro a,
 .about-links a {
   color: inherit;
