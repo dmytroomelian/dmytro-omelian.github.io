@@ -130,7 +130,6 @@ function About() {
         <div className='about-me-container'>
             <section className="about-hero">
                 <h1><span aria-hidden="true">👋</span> hi, i&apos;m <strong>Dima</strong></h1>
-                <p className="about-kicker">Founder</p>
                 <p className="about-intro">
                     are you afraid? no, curious
                 </p>

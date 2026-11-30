@@ -21,13 +21,6 @@
   font-weight: 700;
 }
 
-.about-kicker {
-  margin: 18px 0 0;
-  color: var(--ink);
-  font-size: 14px;
-  text-transform: lowercase;
-}
-
 .about-intro {
   margin: 26px 0 0;
   font-size: 14px;
