@@ -12,6 +12,7 @@ const {
   getBlogCommentCounts,
   getReadingListEntries,
   updateBookshelfEntry,
+  updateReadingListEntry,
 } = require('./db');
 const {
   createExcerpt,
@@ -419,6 +420,52 @@ const TOOL_DEFINITIONS = [
     },
   },
   {
+    name: 'get_reading_list',
+    title: 'Get reading list',
+    description: 'Return reading-list books with their numeric ids and scores. Can filter by year.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        year: {
+          type: 'integer',
+          description: 'Only return books from this reading-list year.',
+          minimum: 1,
+        },
+        limit: {
+          type: 'integer',
+          description: 'Maximum number of books to return.',
+          minimum: 1,
+          maximum: 500,
+          default: 100,
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'update_reading_list_book',
+    title: 'Update reading-list book score',
+    description: 'Update the score of one reading-list entry by numeric id. Set score to null to clear it. Requires an admin API key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'integer',
+          description: 'Reading-list entry id.',
+          minimum: 1,
+        },
+        score: {
+          type: ['number', 'null'],
+          description: 'New score from 0 to 5, or null to clear the score.',
+          minimum: 0,
+          maximum: 5,
+        },
+      },
+      required: ['id', 'score'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'search_site_content',
     title: 'Search site content',
     description: 'Search across about, experience, news, blog, and bookshelf content.',
@@ -673,6 +720,28 @@ function getUniqueReadingListSlug(book, usedSlugs) {
   return uniqueSlug;
 }
 
+function normalizeReadingListScoreInput(value) {
+  if (value === null) {
+    return null;
+  }
+
+  if (value === undefined || value === '') {
+    throw createHttpError(400, 'score is required; use null to clear it.');
+  }
+
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw createHttpError(400, 'score must be a number between 0 and 5.');
+  }
+
+  const numericValue = value;
+
+  if (numericValue < 0 || numericValue > 5) {
+    throw createHttpError(400, 'score must be between 0 and 5.');
+  }
+
+  return numericValue;
+}
+
 function normalizeReadingListBookPayload(book, index, usedSlugs) {
   if (!book || typeof book !== 'object' || Array.isArray(book)) {
     throw createHttpError(400, `books[${index}] must be an object.`);
@@ -843,6 +912,7 @@ function getServerInstructions() {
   return [
     'Use this server as public context about Dmytro Omelian.',
     'Private bookshelf notes and bookshelf/reading-list write tools are available only when the request includes a valid admin API key.',
+    'Use get_reading_list to find reading-list book ids and current scores before calling update_reading_list_book.',
     'Prefer exact dates and distinguish between blog posts, reading notes, and career timeline items.',
     'If information is not present in the resources or tool results, say so instead of guessing.',
   ].join(' ');
@@ -1173,11 +1243,31 @@ function createReadingListBookReference(book) {
     title: book.title,
     author: book.author,
     slug: book.slug,
+    score: book.score ?? null,
   };
 }
 
 function formatReadingListBookLine(book) {
   return `- ${book.year}: **${book.title}** — ${book.author} (${book.slug})`;
+}
+
+function formatReadingListBookDetailLine(book) {
+  const score = book.score === null || book.score === undefined ? 'unrated' : `score: ${book.score}`;
+  return `- [id ${book.id}] ${book.year}: **${book.title}** — ${book.author} (${book.slug}) — ${score}`;
+}
+
+function renderReadingListMarkdown(books, { yearFilter } = {}) {
+  if (books.length === 0) {
+    return yearFilter
+      ? `# Reading list\n\nNo books found for ${yearFilter}.`
+      : '# Reading list\n\nNo books on the reading list yet.';
+  }
+
+  return [
+    yearFilter ? `# Reading list (${yearFilter})` : '# Reading list',
+    '',
+    ...books.map(formatReadingListBookDetailLine),
+  ].join('\n');
 }
 
 function getBookshelfDuplicateKey(book) {
@@ -1678,6 +1768,52 @@ async function deleteReadingListBooks(args = {}, context = {}) {
   });
 }
 
+async function getReadingList(args = {}) {
+  const yearFilter = args.year === undefined || args.year === null || args.year === ''
+    ? null
+    : normalizeRequiredInteger(args.year, 'year', { min: 1 });
+  const limit = normalizeLimit(args.limit, 100, { min: 1, max: 500 });
+  const allBooks = await getReadingListEntries();
+  const filteredBooks = yearFilter ? allBooks.filter((book) => book.year === yearFilter) : allBooks;
+  const books = filteredBooks.slice(0, limit);
+
+  return createToolResult({
+    text: renderReadingListMarkdown(books, { yearFilter }),
+    structuredContent: {
+      totalCount: filteredBooks.length,
+      returnedCount: books.length,
+      yearFilter,
+      books: books.map((book) => ({
+        id: book.id,
+        year: book.year,
+        title: book.title,
+        author: book.author,
+        slug: book.slug,
+        score: book.score ?? null,
+        finishedOn: book.finishedOn ?? null,
+      })),
+    },
+  });
+}
+
+async function updateReadingListBook(args = {}, context = {}) {
+  ensurePrivateMcpAccess(context.headers);
+  const id = normalizeRequiredInteger(args.id, 'id', { min: 1 });
+  const score = normalizeReadingListScoreInput(args.score);
+  const updatedBook = await updateReadingListEntry(id, { score });
+
+  if (!updatedBook) {
+    throw createHttpError(404, `Reading-list entry ${id} was not found.`);
+  }
+
+  return createToolResult({
+    text: score === null
+      ? `Cleared the score for **${updatedBook.title}** — ${updatedBook.author}.`
+      : `Set the score for **${updatedBook.title}** — ${updatedBook.author} to ${updatedBook.score}.`,
+    structuredContent: { book: createReadingListBookReference(updatedBook) },
+  });
+}
+
 async function callTool(name, args = {}, context = {}) {
   if (name === 'add_missing_bookshelf_books') {
     return addMissingBookshelfBooks(args, context);
@@ -1697,6 +1833,14 @@ async function callTool(name, args = {}, context = {}) {
 
   if (name === 'delete_reading_list_books') {
     return deleteReadingListBooks(args, context);
+  }
+
+  if (name === 'get_reading_list') {
+    return getReadingList(args, context);
+  }
+
+  if (name === 'update_reading_list_book') {
+    return updateReadingListBook(args, context);
   }
 
   const staticContext = await getStaticContext();
@@ -1969,6 +2113,10 @@ function buildDocsPayload(requestUrl) {
               dryRun: true,
             },
           },
+          {
+            name: 'update_reading_list_book',
+            arguments: { id: 1, score: 5 },
+          },
         ],
       },
     },
@@ -2056,6 +2204,29 @@ function buildDocsPayload(requestUrl) {
               },
             ],
             dryRun: true,
+          },
+        },
+      },
+      getReadingList: {
+        jsonrpc: JSON_RPC_VERSION,
+        id: 7,
+        method: 'tools/call',
+        params: {
+          name: 'get_reading_list',
+          arguments: {
+            year: new Date().getFullYear(),
+          },
+        },
+      },
+      updateReadingListBook: {
+        jsonrpc: JSON_RPC_VERSION,
+        id: 8,
+        method: 'tools/call',
+        params: {
+          name: 'update_reading_list_book',
+          arguments: {
+            id: 1,
+            score: 5,
           },
         },
       },

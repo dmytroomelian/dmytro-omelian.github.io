@@ -4,6 +4,7 @@ const mockCreateBookshelfEntry = jest.fn();
 const mockDeleteBookshelfEntry = jest.fn();
 const mockGetBookshelfEntries = jest.fn();
 const mockUpdateBookshelfEntry = jest.fn();
+const mockUpdateReadingListEntry = jest.fn();
 
 jest.mock('./db', () => ({
   createBookshelfEntry: mockCreateBookshelfEntry,
@@ -20,6 +21,7 @@ jest.mock('./db', () => ({
   getBlogCommentCounts: jest.fn(),
   getReadingListEntries: mockGetReadingListEntries,
   updateBookshelfEntry: mockUpdateBookshelfEntry,
+  updateReadingListEntry: mockUpdateReadingListEntry,
 }));
 
 const { handleMcpRequest } = require('./mcp-handler');
@@ -303,6 +305,181 @@ describe('bookshelf write tools', () => {
       'delete_bookshelf_books',
     ]));
     expect(docs.rules.some((rule) => /bookshelf\/reading-list write tools/.test(rule))).toBe(true);
+  });
+});
+
+describe('reading-list read and score tools', () => {
+  beforeEach(() => {
+    process.env.ADMIN_API_KEY = ADMIN_KEY;
+    mockGetReadingListEntries.mockReset();
+    mockUpdateReadingListEntry.mockReset();
+  });
+
+  test('advertises the public read tool and the authenticated score update schema', async () => {
+    const response = await handleMcpRequest({
+      method: 'POST',
+      requestUrl: REQUEST_URL,
+      headers: {},
+      readJsonBody: async () => ({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    const tools = JSON.parse(response.body).result.tools;
+    const readTool = tools.find((tool) => tool.name === 'get_reading_list');
+    const updateTool = tools.find((tool) => tool.name === 'update_reading_list_book');
+
+    expect(readTool).toBeDefined();
+    expect(readTool.inputSchema.properties.year.minimum).toBe(1);
+    expect(readTool.inputSchema.properties.limit.default).toBe(100);
+    expect(updateTool).toBeDefined();
+    expect(updateTool.inputSchema.properties.score.type).toEqual(['number', 'null']);
+    expect(updateTool.inputSchema.required).toEqual(['id', 'score']);
+  });
+
+  test('returns public books with numeric ids and scores, filtered by year', async () => {
+    mockGetReadingListEntries.mockResolvedValue([
+      getBook({ id: 42, year: 2026, score: 4.5, finishedOn: '2026-02-01' }),
+      getBook({ id: 43, year: 2026, title: 'Unrated Book', slug: 'unrated-book', score: null }),
+      getBook({ id: 44, year: 2025, title: 'Older Book', slug: 'older-book', score: 5 }),
+    ]);
+
+    const result = await callTool('get_reading_list', { year: 2026, limit: 10 }, {});
+
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toMatchObject({
+      totalCount: 2,
+      returnedCount: 2,
+      yearFilter: 2026,
+    });
+    expect(result.structuredContent.books).toEqual([
+      expect.objectContaining({ id: 42, title: 'The Example Book', score: 4.5, finishedOn: '2026-02-01' }),
+      expect.objectContaining({ id: 43, title: 'Unrated Book', score: null }),
+    ]);
+    expect(result.content[0].text).toContain('[id 42]');
+    expect(result.content[0].text).toContain('score: 4.5');
+    expect(result.content[0].text).toContain('[id 43]');
+    expect(result.content[0].text).toContain('unrated');
+    expect(mockGetReadingListEntries).toHaveBeenCalledWith();
+  });
+
+  test('updates only the score and preserves unspecified fields', async () => {
+    const existing = getBook({ id: 42, score: 3, summaryMarkdown: 'Keep me' });
+    mockUpdateReadingListEntry.mockImplementation(async (id, payload) => ({
+      ...existing,
+      ...payload,
+      id,
+    }));
+
+    const result = await callTool('update_reading_list_book', { id: 42, score: 4.5 });
+
+    expect(mockUpdateReadingListEntry).toHaveBeenCalledWith(42, { score: 4.5 });
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.book).toMatchObject({
+      id: 42,
+      year: 2026,
+      title: 'The Example Book',
+      author: 'Example Author',
+      slug: 'the-example-book',
+      score: 4.5,
+    });
+  });
+
+  test('requires the existing admin key for score updates', async () => {
+    const result = await callTool('update_reading_list_book', { id: 42, score: 5 }, {});
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatch(/admin API key/i);
+    expect(mockUpdateReadingListEntry).not.toHaveBeenCalled();
+  });
+
+  test('rejects invalid scores before writing', async () => {
+    for (const score of [-0.5, 5.5, 'excellent']) {
+      const result = await callTool('update_reading_list_book', { id: 42, score });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error).toMatch(/score must be (a number between 0 and 5|between 0 and 5)/);
+    }
+
+    const missingResult = await callTool('update_reading_list_book', { id: 42 });
+
+    expect(missingResult.isError).toBe(true);
+    expect(missingResult.structuredContent.error).toMatch(/score is required/);
+    expect(mockUpdateReadingListEntry).not.toHaveBeenCalled();
+  });
+
+  test('rejects non-number score types before writing', async () => {
+    for (const score of [true, false, [], [4], {}, '4', ' ']) {
+      const result = await callTool('update_reading_list_book', { id: 42, score });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error).toMatch(/score must be a number between 0 and 5/);
+    }
+
+    expect(mockUpdateReadingListEntry).not.toHaveBeenCalled();
+  });
+
+  test('accepts the inclusive 0 and 5 boundaries', async () => {
+    mockUpdateReadingListEntry.mockImplementation(async (id, payload) => ({
+      ...getBook({ id }),
+      score: payload.score,
+    }));
+
+    for (const score of [0, 5]) {
+      const result = await callTool('update_reading_list_book', { id: 42, score });
+
+      expect(result.isError).toBeUndefined();
+      expect(result.structuredContent.book.score).toBe(score);
+    }
+
+    expect(mockUpdateReadingListEntry).toHaveBeenNthCalledWith(1, 42, { score: 0 });
+    expect(mockUpdateReadingListEntry).toHaveBeenNthCalledWith(2, 42, { score: 5 });
+  });
+
+  test('reports a nonexistent id without a partial write', async () => {
+    mockUpdateReadingListEntry.mockResolvedValue(null);
+
+    const result = await callTool('update_reading_list_book', { id: 999, score: 5 });
+
+    expect(mockUpdateReadingListEntry).toHaveBeenCalledWith(999, { score: 5 });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatch(/999 was not found/);
+  });
+
+  test('clears a score when null is passed', async () => {
+    mockUpdateReadingListEntry.mockImplementation(async (id, payload) => ({
+      ...getBook({ id }),
+      score: payload.score,
+    }));
+
+    const result = await callTool('update_reading_list_book', { id: 42, score: null });
+
+    expect(mockUpdateReadingListEntry).toHaveBeenCalledWith(42, { score: null });
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.book.score).toBeNull();
+    expect(result.content[0].text).toMatch(/Cleared the score/);
+  });
+
+  test('publishes the new tools in public discovery docs', async () => {
+    const response = await handleMcpRequest({
+      method: 'GET',
+      requestUrl: REQUEST_URL,
+      headers: {},
+      readJsonBody: async () => {
+        throw new Error('GET must not read a request body.');
+      },
+    });
+    const docs = JSON.parse(response.body);
+    const writeToolNames = docs.authentication.privateWrites.toolCalls.map((toolCall) => toolCall.name);
+
+    expect(docs.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining([
+      'get_reading_list',
+      'update_reading_list_book',
+    ]));
+    expect(writeToolNames).toContain('update_reading_list_book');
+    expect(writeToolNames).not.toContain('get_reading_list');
+    expect(docs.examples.getReadingList.params.name).toBe('get_reading_list');
+    expect(docs.examples.updateReadingListBook.params).toMatchObject({
+      name: 'update_reading_list_book',
+      arguments: { id: 1, score: 5 },
+    });
   });
 });
 
