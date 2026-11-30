@@ -3,6 +3,8 @@ import { Button } from '../ui/Button';
 import './News.css';
 
 const newsItems = [
+    { date: "Nov 2026", description: "Launched ", links: [{ text: "senumo.com", url: "https://senumo.com" }], suffix: " — email infrastructure for AI agents to manage outreach" },
+    { date: "Nov 2026", description: "Launched ", links: [{ text: "savenest.app", url: "https://savenest.app" }], suffix: " — a private, searchable home for tabs you don't want to lose" },
     { date: "Nov 2026", description: "Back from San Francisco. All in building." },
     { date: "Oct 2026", description: "Started my startup journey and came to San Francisco for a month" },
     { date: "Sep 2026", description: "Left AiSDR after 3 years" },
