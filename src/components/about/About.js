@@ -79,13 +79,14 @@ const work = [
     },
 ];
 
-const recentPosts = posts
-    .filter((post) => post.externalUrl || post.substackUrl)
+const writingPosts = posts
+    .filter((post) => !post.unlisted && (post.externalUrl || post.substackUrl))
     .filter((post, index, items) => (
         items.findIndex((item) => (item.externalUrl || item.substackUrl) === (post.externalUrl || post.substackUrl)) === index
     ))
-    .sort((a, b) => new Date(b.date) - new Date(a.date))
-    .slice(0, 4);
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+const recentPosts = writingPosts.slice(0, 4);
 
 function ProjectItem({ project }) {
     const isWebLink = project.url?.startsWith('http');
@@ -192,7 +193,10 @@ function About() {
                 </section>
 
                 <section className="about-section">
-                    <h2>writing</h2>
+                    <h2>
+                        writing
+                        <span className="about-section-count">{writingPosts.length}</span>
+                    </h2>
                     <div className="about-list about-writing-list">
                         {recentPosts.map((post) => (
                             <a className="about-list-item" href={post.externalUrl || post.substackUrl} target="_blank" rel="noreferrer" key={post.externalUrl || post.substackUrl}>
