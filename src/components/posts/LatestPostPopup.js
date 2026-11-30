@@ -106,14 +106,17 @@ function LatestPostPopup({ post = getLatestListedPost() }) {
           <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.3" />
         </svg>
       </IconButton>
-      <h2 className="latest-post-popup-heading">Check out my latest post!</h2>
+      <h2 className="latest-post-popup-heading">
+        <span className="latest-post-popup-dot" aria-hidden="true" />
+        Check out my latest post!
+      </h2>
       <Button
         {...postLinkProps}
         className="latest-post-popup-link"
-        size="sm"
-        variant="primary"
+        variant="secondary"
       >
-        {post.title}
+        <span className="latest-post-popup-title">{post.title}</span>
+        <span className="latest-post-popup-arrow" aria-hidden="true">&rarr;</span>
       </Button>
     </aside>,
     document.body,
