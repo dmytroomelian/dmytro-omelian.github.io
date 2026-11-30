@@ -213,15 +213,7 @@
 }
 
 .about-more-link {
-  display: inline-block;
   margin-top: 12px;
-  color: var(--muted);
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.about-more-link:hover {
-  color: var(--ink);
 }
 
 @media (max-width: 900px) {

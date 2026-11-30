@@ -1,0 +1,59 @@
+.latest-post-popup {
+  position: fixed;
+  z-index: 30;
+  right: 24px;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  padding: 20px 48px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fffdf8;
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgba(16, 15, 15, 0.1);
+  animation: latest-post-popup-appear 180ms ease-out;
+}
+
+.latest-post-popup-heading {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+.latest-post-popup-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.latest-post-popup-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+@keyframes latest-post-popup-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .latest-post-popup {
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .latest-post-popup {
+    animation: none;
+  }
+}

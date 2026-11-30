@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Button } from '../ui/Button';
 import './News.css';
 
 const newsItems = [
@@ -112,13 +113,13 @@ const News = () => {
                 </div>
             ))}
             {hasMoreItems && (
-                <button
+                <Button
                     className="news-show-more"
-                    type="button"
+                    variant="text"
                     onClick={() => setVisibleCount((currentCount) => currentCount + ITEMS_PER_PAGE)}
                 >
                     Show more
-                </button>
+                </Button>
             )}
         </div>
     );

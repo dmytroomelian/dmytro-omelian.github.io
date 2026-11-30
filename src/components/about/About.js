@@ -1,10 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import './About.css';
 import News from '../news/News';
+import { Button } from '../ui/Button';
 import { posts } from '../posts/Posts';
+import LatestPostPopup from '../posts/LatestPostPopup';
 
 const projects = [
+    {
+        name: 'senumo',
+        url: 'https://senumo.com',
+        year: 'Nov 2026 - Present',
+        status: 'active',
+        description: 'Email infrastructure for AI agents to manage outreach.',
+    },
     {
         name: 'savenest',
         url: 'https://savenest.app',
@@ -15,29 +24,12 @@ const projects = [
         description: 'A private, searchable home for tabs you don\'t want to lose.',
     },
     {
-        name: 'x-ai-agent',
-        url: 'mailto:dima@omelabs.org?subject=x-ai-agent&body=Hi%20Dima%2C%0A%0AI%27m%20interested%20in%20x-ai-agent.',
-        type: 'growth agent',
-        year: '2026',
-        status: 'active',
-        role: 'Founder',
-        description: 'X replies as ads · 1.5M+ views · 1.5k–3k replies per $50.',
-    },
-    {
-        name: 'Learned Anyway',
-        url: 'https://domelian.substack.com/',
+        name: 'www.learnedanyway.com',
+        url: 'https://www.learnedanyway.com/',
         type: 'newsletter',
         year: '2025',
         status: 'active',
-        description: 'Author · 700+ subscribers · ~24k views.',
-    },
-    {
-        name: 'writing online every day',
-        url: 'https://www.linkedin.com/in/dmytro-omelian/',
-        type: 'writing',
-        year: '2024',
-        status: 'active',
-        isDailyWriting: true,
+        description: 'Author · 700+ subscribers · ~27k views.',
     },
     {
         name: 'ai-calendar',
@@ -49,7 +41,7 @@ const projects = [
         description: 'Reached 100 users and made the first $60.',
     },
     {
-        name: 'Hearify',
+        name: 'hearify',
         type: 'startup',
         year: '2023',
         status: 'finished',
@@ -87,15 +79,6 @@ const work = [
     },
 ];
 
-const WRITING_START_DATE = Date.UTC(2024, 9, 29);
-const ONE_DAY = 24 * 60 * 60 * 1000;
-
-const getWritingDayCount = () => {
-    const today = new Date();
-    const todayDate = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-    return Math.max(1, Math.floor((todayDate - WRITING_START_DATE) / ONE_DAY) + 1);
-};
-
 const recentPosts = posts
     .filter((post) => post.externalUrl || post.substackUrl)
     .filter((post, index, items) => (
@@ -104,7 +87,7 @@ const recentPosts = posts
     .sort((a, b) => new Date(b.date) - new Date(a.date))
     .slice(0, 4);
 
-function ProjectItem({ project, writingDayCount }) {
+function ProjectItem({ project }) {
     const isWebLink = project.url?.startsWith('http');
     const isInactive = project.status !== 'active';
     const itemClassName = `about-list-item${isInactive ? ' about-list-item-inactive' : ''}`;
@@ -114,16 +97,14 @@ function ProjectItem({ project, writingDayCount }) {
                 <span className="about-list-title">{project.name}</span>
                 {project.role && <span className="about-list-role">{project.role}</span>}
                 <span className="about-list-dots" aria-hidden="true" />
-                <span className="about-list-meta">{project.type}</span>
+                {project.type && <span className="about-list-meta">{project.type}</span>}
                 <span className="about-list-year">{project.year}</span>
                 <span className={`about-list-status about-list-status-${project.status}`}>
                     {isInactive ? `✓ ${project.status}` : project.status}
                 </span>
             </span>
             <span className="about-list-description">
-                {project.isDailyWriting
-                    ? `${writingDayCount} days and counting · started October 29, 2024.`
-                    : project.description}
+                {project.description}
             </span>
         </>
     );
@@ -145,23 +126,20 @@ function ProjectItem({ project, writingDayCount }) {
 }
 
 function About() {
-    const [writingDayCount, setWritingDayCount] = useState(getWritingDayCount);
-
-    useEffect(() => {
-        const counterTimer = window.setInterval(() => {
-            setWritingDayCount(getWritingDayCount());
-        }, 60 * 1000);
-
-        return () => window.clearInterval(counterTimer);
-    }, []);
-
     return (
         <div className='about-me-container'>
             <section className="about-hero">
                 <h1><span aria-hidden="true">👋</span> hi, i&apos;m <strong>Dima</strong></h1>
                 <p className="about-kicker">Founder</p>
                 <p className="about-intro">
-                    Ukrainian founder back in Warsaw after a month in San Francisco. All in building.
+                    are you afraid? no, curious
+                </p>
+                <p className="about-intro">
+                    my background is in software (ex-<a href="https://aisdr.com/" target="_blank" rel="noopener noreferrer">aisdr</a> [yc s23],{' '}
+                    <a href="https://www.huawei.com/en/" target="_blank" rel="noopener noreferrer">huawei</a>,{' '}
+                    <a href="https://www.opentext.com/about/brands/microfocus" target="_blank" rel="noopener noreferrer">micro focus</a>,{' '}
+                    <a href="https://www.harmix.ai/" target="_blank" rel="noopener noreferrer">harmix</a>) and competitive programming (icpc ’22).{' '}
+                    these days, i’m building products and figuring things out. i love reading, tennis, traveling, writing, and music!
                 </p>
                 <div className="about-links" aria-label="Social links">
                     <a href="https://twitter.com/intent/user?screen_name=dmytroomelian" target="_blank" rel="noreferrer">X</a>
@@ -179,11 +157,11 @@ function About() {
 
             <main className="about-main-grid">
                 <section className="about-section" id="projects">
+                    <h2>projects</h2>
                     <div className="about-list">
                         {projects.map((project) => (
                             <ProjectItem
                                 project={project}
-                                writingDayCount={writingDayCount}
                                 key={project.name}
                             />
                         ))}
@@ -211,7 +189,7 @@ function About() {
                                 : <div className="about-list-item about-list-item-static" key={job.company}>{content}</div>;
                         })}
                     </div>
-                    <Link className="about-more-link" to="/experience">full experience</Link>
+                    <Button as={Link} className="about-more-link" variant="text" to="/experience">full experience</Button>
                 </section>
 
                 <section className="about-section">
@@ -228,13 +206,14 @@ function About() {
                             </a>
                         ))}
                     </div>
-                    <a className="about-more-link" href="https://domelian.substack.com/" target="_blank" rel="noreferrer">all writing</a>
+                    <Button as="a" className="about-more-link" variant="text" href="https://domelian.substack.com/" target="_blank" rel="noreferrer">all writing</Button>
                 </section>
 
                 <section className="about-section about-news-section" id="now">
                     <News />
                 </section>
             </main>
+            <LatestPostPopup />
         </div>
     );
 }
