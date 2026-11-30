@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPublicComment, getPublicComments } from '../../api/siteData';
+import { Button } from '../ui/Button';
 import './PostComments.css';
 
 const commentDateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -79,13 +80,14 @@ function CommentList({ comments, isExpanded, onShowMore }) {
       </div>
 
       {shouldShowMoreButton && (
-        <button
+        <Button
           className="discussion-show-more"
           type="button"
+          variant="text"
           onClick={onShowMore}
         >
           Show more
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -104,13 +106,14 @@ function CommentForm({
   return (
     <form className="discussion-form" onSubmit={onSubmit}>
       <div className="discussion-form-header">
-        <button
+        <Button
           className="discussion-email-toggle"
-          type="button"
+          size="sm"
+          variant="ghost"
           onClick={onToggleEmailField}
         >
           {isShowingEmailField ? 'Hide email' : 'Add email'}
-        </button>
+        </Button>
       </div>
 
       <div className="discussion-form-grid">
@@ -154,9 +157,14 @@ function CommentForm({
       )}
 
       <div className="discussion-submit-row">
-        <button className="discussion-submit" type="submit" disabled={isSubmitting}>
+        <Button
+          className="discussion-submit"
+          type="submit"
+          variant="primary"
+          disabled={isSubmitting}
+        >
           {isSubmitting ? 'Posting...' : 'Post comment'}
-        </button>
+        </Button>
       </div>
     </form>
   );

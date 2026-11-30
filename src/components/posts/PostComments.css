@@ -67,11 +67,18 @@
 .discussion-input,
 .discussion-textarea {
   width: 100%;
-  border: 1px solid #cfc8bb;
-  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fffdf8;
   padding: 12px 14px;
   font: inherit;
   color: inherit;
+  transition: border-color 140ms ease;
+}
+
+.discussion-input:focus-visible,
+.discussion-textarea:focus-visible {
+  border-color: var(--accent);
 }
 
 .discussion-textarea {
@@ -85,35 +92,9 @@
   gap: 14px;
 }
 
-.discussion-submit,
-.discussion-email-toggle {
-  border: 0;
-  background: transparent;
-  color: #6b655c;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-}
-
-.discussion-email-toggle:hover {
-  color: #111111;
-}
-
-.discussion-submit:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .discussion-submit-row {
   display: flex;
   justify-content: flex-start;
-}
-
-.discussion-submit {
-  border: 1px solid #111111;
-  background: #111111;
-  color: #ffffff;
-  padding: 11px 16px;
 }
 
 .discussion-feedback {
@@ -179,16 +160,6 @@
 
 .discussion-show-more {
   justify-self: flex-start;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  color: #111111;
-  cursor: pointer;
-}
-
-.discussion-show-more:hover {
-  text-decoration: underline;
 }
 
 @media (max-width: 720px) {

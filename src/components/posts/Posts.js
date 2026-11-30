@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getCommentCounts } from '../../api/siteData';
-import { getAllPostViews, getPostViewsForSlug, incrementPostView } from './postViews';
 import PostComments, { DiscussionIcon, formatDiscussionLabel } from './PostComments';
 import NewsletterSignup from '../forms/NewsletterSignup';
+import { Button } from '../ui/Button';
 import './Posts.css';
 
 export const posts = [
@@ -135,6 +135,7 @@ export const posts = [
         author: "Dima Omelian",
         date: "April 4, 2026",
         preview: "Мій перший роман-антиутопія і книга, яка змусила по-іншому дивитись на мову, правду і контроль.",
+        unlisted: true,
         content: [
             "Мій перший роман-антиутопія і приємне знайомство з жанром.",
             "Чомусь на старті я думав, що книга буде про щось позитивне, бо в мене є англійське видання — воно рожеве, з хлопчиком на обкладинці (читав українську версію від КСД).",
@@ -239,7 +240,7 @@ export const posts = [
     {
         id: 7,
         slug: "im-23-today",
-        title: "i'm 23 today",
+        title: "I'm 23 today",
         date: "March 25, 2026",
         preview: "so: 23 random facts about me that i probably never mentioned.",
         content: [
@@ -376,6 +377,7 @@ export const posts = [
         title: "do it monthly! (well, or just from time to time)",
         date: "February 4, 2026",
         preview: "Start of the month feels like the best time to review and reflect, and monthly updates turned from an experiment into a habit.",
+        unlisted: true,
         content: [
             "start of the month feels like the best time to review and reflect (as we know).",
             "for the last 13 months, i've been writing something called \"monthly updates.\"",
@@ -432,6 +434,7 @@ export const posts = [
         date: "December 20, 2025",
         preview: "Why do I think it would not work out?",
         substackUrl: "https://domelian.substack.com/p/first-one",
+        unlisted: true,
         content: [
             "Trying to experiment with different concepts of writing.",
             "Before I've already been writing for the last 400 days, mostly on LinkedIn. A few months ago, I started using X. For now, I'm not sure about my goals or what I want to achieve with it, but my motivation is pretty simple: it helps me think more clearly.",
@@ -475,28 +478,15 @@ export const posts = [
 ];
 
 const DEFAULT_AUTHOR = 'Dima Omelian';
-const viewCountFormatter = new Intl.NumberFormat('en-US');
 
 function getPostAuthor(post) {
     return post.author || DEFAULT_AUTHOR;
 }
 
-function formatViewLabel(viewCount) {
-    const safeViewCount = Number.isFinite(viewCount) && viewCount >= 0 ? Math.floor(viewCount) : 0;
-    const suffix = safeViewCount === 1 ? 'view' : 'views';
-    return `${viewCountFormatter.format(safeViewCount)} ${suffix}`;
-}
-
-function PostMeta({ date, viewCount, commentCount, discussionHref, selected = false }) {
+function PostMeta({ date, commentCount, discussionHref, selected = false }) {
     return (
         <div className={`post-meta${selected ? ' post-meta-selected' : ''}`}>
             <span className="post-meta-date">{date}</span>
-            {typeof viewCount === 'number' && (
-                <>
-                    <span className="post-meta-separator" aria-hidden="true">•</span>
-                    <span className="post-views">{formatViewLabel(viewCount)}</span>
-                </>
-            )}
             {typeof commentCount === 'number' && (
                 <>
                     <span className="post-meta-separator" aria-hidden="true">•</span>
@@ -517,7 +507,7 @@ function PostMeta({ date, viewCount, commentCount, discussionHref, selected = fa
     );
 }
 
-function PostListItem({ post, viewsBySlug, commentCountsBySlug }) {
+function PostListItem({ post, commentCountsBySlug }) {
     const publishedUrl = post.externalUrl || post.substackUrl;
     const isExternalPost = Boolean(publishedUrl);
     const className = `post-item${post.image ? ' post-item-with-image' : ''}${isExternalPost ? ' post-item-external' : ''}`;
@@ -534,8 +524,6 @@ function PostListItem({ post, viewsBySlug, commentCountsBySlug }) {
                     <>
                         <div className="post-meta">
                             <span className="post-meta-date">{post.date}</span>
-                            <span className="post-meta-separator" aria-hidden="true">•</span>
-                            <span>Substack</span>
                         </div>
                         <p className="post-preview">{post.preview}</p>
                     </>
@@ -543,7 +531,6 @@ function PostListItem({ post, viewsBySlug, commentCountsBySlug }) {
                     <>
                         <PostMeta
                             date={post.date}
-                            viewCount={viewsBySlug[post.slug]}
                             commentCount={commentCountsBySlug[post.slug]}
                         />
                         <p className="post-preview">{post.preview}</p>
@@ -660,31 +647,13 @@ function renderContentBlock(block, index) {
 }
 
 function Posts() {
-    const [viewsBySlug, setViewsBySlug] = useState({});
+    const writingRef = useRef(null);
     const [commentCountsBySlug, setCommentCountsBySlug] = useState({});
 
     useEffect(() => {
         let isActive = true;
-
-        getAllPostViews(true)
-            .then(nextViews => {
-                if (isActive) {
-                    setViewsBySlug(nextViews);
-                }
-            })
-            .catch(() => {
-                // Keep the UI usable even if the endpoint is unavailable.
-            });
-
-        return () => {
-            isActive = false;
-        };
-    }, []);
-
-    useEffect(() => {
-        let isActive = true;
         const localPostSlugs = posts
-            .filter((post) => !post.externalUrl && !post.substackUrl)
+            .filter((post) => !post.unlisted && !post.externalUrl && !post.substackUrl)
             .map((post) => post.slug);
 
         getCommentCounts(localPostSlugs)
@@ -704,11 +673,15 @@ function Posts() {
 
     return (
         <div className='posts-container'>
-            <h1>Writing</h1>
+            <div className="writing-header">
+                <h1>Writing</h1>
+                <NewsletterSignup contentRef={writingRef} />
+            </div>
 
-            <div className="items-list">
+            <div className="items-list" ref={writingRef}>
                 {posts
                     .slice()
+                    .filter((post) => !post.unlisted)
                     .sort((a, b) => new Date(b.date) - new Date(a.date))
                     .filter((post, index, items) => {
                         const key = post.externalUrl || post.substackUrl || post.slug;
@@ -718,25 +691,18 @@ function Posts() {
                         <PostListItem
                             key={post.id}
                             post={post}
-                            viewsBySlug={viewsBySlug}
                             commentCountsBySlug={commentCountsBySlug}
                         />
                     ))}
-            </div>
-            <div className="newsletter-section">
-                <p className="newsletter-copy">
-                    Essays, experiments, and updates from what I&apos;m building and learning.
-                </p>
-                <NewsletterSignup title="experimenting is cool, i think" />
             </div>
         </div>
     );
 }
 
 export function PostDetail() {
+    const writingRef = useRef(null);
     const { slug } = useParams();
     const item = posts.find(entry => entry.slug === slug);
-    const [viewCount, setViewCount] = useState();
     const [commentCount, setCommentCount] = useState();
     const [showEnglish, setShowEnglish] = useState(false);
     const hasEnglish = Boolean(item?.englishContent?.length);
@@ -746,39 +712,6 @@ export function PostDetail() {
     const backlinks = Array.isArray(item?.backlinks)
         ? item.backlinks.filter((link) => link?.href && link?.label)
         : [];
-
-    useEffect(() => {
-        let isActive = true;
-
-        if (!item || item.externalUrl) {
-            setViewCount(undefined);
-            return () => {
-                isActive = false;
-            };
-        }
-
-        setViewCount(undefined);
-
-        (async () => {
-            const currentViews = await getPostViewsForSlug(slug);
-
-            if (isActive) {
-                setViewCount(currentViews);
-            }
-
-            const nextViews = await incrementPostView(slug);
-
-            if (isActive) {
-                setViewCount(nextViews);
-            }
-        })().catch(() => {
-            // Keep rendering the post content even if views fail to load.
-        });
-
-        return () => {
-            isActive = false;
-        };
-    }, [item, slug]);
 
     useEffect(() => {
         setShowEnglish(false);
@@ -793,7 +726,7 @@ export function PostDetail() {
     if (!item) {
         return (
             <div className='posts-container'>
-                <Link to="/blog" className="go-back">Go back to blog</Link>
+                <Button as={Link} to="/blog" className="go-back" variant="text">Go back to blog</Button>
                 <p>Post not found.</p>
             </div>
         );
@@ -802,8 +735,8 @@ export function PostDetail() {
     if (item.externalUrl) {
         return (
             <div className='posts-container'>
-                <Link to="/blog" className="go-back">Go back to blog</Link>
-                <p>Redirecting to Substack...</p>
+                <Button as={Link} to="/blog" className="go-back" variant="text">Go back to blog</Button>
+                <p>Redirecting to article...</p>
                 <a
                     className="post-external-cta"
                     href={item.externalUrl}
@@ -819,12 +752,11 @@ export function PostDetail() {
     return (
         <div className='posts-container'>
             <div className="selected-item">
-                <Link to="/blog" className="go-back">Go back to blog</Link>
+                <Button as={Link} to="/blog" className="go-back" variant="text">Go back to blog</Button>
                 <h2>{item.title}</h2>
                 <p className="post-author">{getPostAuthor(item)}</p>
                 <PostMeta
                     date={item.date}
-                    viewCount={viewCount}
                     commentCount={commentCount}
                     discussionHref="#discussion"
                     selected
@@ -843,12 +775,11 @@ export function PostDetail() {
                         {showEnglish ? 'Show in Ukrainian' : 'Show in English'}
                     </button>
                 )}
-                {contentToRender.map(renderContentBlock)}
-                <div className="newsletter-section">
-                    <p className="newsletter-copy">
-                        Essays, experiments, and updates from what I&apos;m building and learning.
-                    </p>
-                    <NewsletterSignup title="experimenting is cool, i think" />
+                <div className="post-subscribe">
+                    <NewsletterSignup key={slug} contentRef={writingRef} />
+                </div>
+                <div className="post-body" ref={writingRef}>
+                    {contentToRender.map(renderContentBlock)}
                 </div>
                 <PostComments
                     postSlug={item.slug}
