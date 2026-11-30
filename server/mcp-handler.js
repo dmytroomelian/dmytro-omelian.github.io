@@ -14,6 +14,7 @@ const {
   updateBookshelfEntry,
   updateReadingListEntry,
 } = require('./db');
+const { READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH } = require('./reading-list-limits');
 const {
   createExcerpt,
   getStaticSiteContent,
@@ -331,7 +332,7 @@ const TOOL_DEFINITIONS = [
               summaryMarkdown: {
                 type: 'string',
                 description: 'Optional reading summary in Markdown.',
-                maxLength: 20000,
+                maxLength: READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH,
               },
               relatedPostSlug: {
                 type: 'string',
@@ -422,7 +423,7 @@ const TOOL_DEFINITIONS = [
   {
     name: 'get_reading_list',
     title: 'Get reading list',
-    description: 'Return reading-list books with their numeric ids and scores. Can filter by year.',
+    description: 'Return reading-list books with their numeric ids and scores. Can filter by year and optionally include saved summary notes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -438,14 +439,19 @@ const TOOL_DEFINITIONS = [
           maximum: 500,
           default: 100,
         },
+        includeNotes: {
+          type: 'boolean',
+          description: 'Include each book\'s saved summary Markdown. Defaults to false for compact responses.',
+          default: false,
+        },
       },
       additionalProperties: false,
     },
   },
   {
     name: 'update_reading_list_book',
-    title: 'Update reading-list book score',
-    description: 'Update the score of one reading-list entry by numeric id. Set score to null to clear it. Requires an admin API key.',
+    title: 'Update reading-list book',
+    description: 'Update the score and/or summary Markdown of one reading-list entry by numeric id. Omit a field to keep it unchanged; pass null to clear it. Requires an admin API key.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -456,12 +462,17 @@ const TOOL_DEFINITIONS = [
         },
         score: {
           type: ['number', 'null'],
-          description: 'New score from 0 to 5, or null to clear the score.',
+          description: 'New score from 0 to 5, or null to clear the score. Omit to keep the current score.',
           minimum: 0,
           maximum: 5,
         },
+        summaryMarkdown: {
+          type: ['string', 'null'],
+          description: 'New summary Markdown, or null to clear it. Omit to keep the current summary.',
+          maxLength: READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH,
+        },
       },
-      required: ['id', 'score'],
+      required: ['id'],
       additionalProperties: false,
     },
   },
@@ -742,6 +753,45 @@ function normalizeReadingListScoreInput(value) {
   return numericValue;
 }
 
+function normalizeReadingListSummaryMarkdownInput(value) {
+  if (value === null) {
+    return null;
+  }
+
+  if (typeof value !== 'string') {
+    throw createHttpError(400, 'summaryMarkdown must be a string or null.');
+  }
+
+  const normalizedValue = value.trim();
+
+  if (normalizedValue.length > READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH) {
+    throw createHttpError(400, `summaryMarkdown must be at most ${READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH} characters.`);
+  }
+
+  return normalizedValue || null;
+}
+
+function normalizeReadingListUpdatePayload(args = {}) {
+  const payload = {};
+  let hasEditableField = false;
+
+  if (args.summaryMarkdown !== undefined) {
+    payload.summaryMarkdown = normalizeReadingListSummaryMarkdownInput(args.summaryMarkdown);
+    hasEditableField = true;
+  }
+
+  if (args.score !== undefined) {
+    payload.score = normalizeReadingListScoreInput(args.score);
+    hasEditableField = true;
+  }
+
+  if (!hasEditableField) {
+    throw createHttpError(400, 'At least one of score or summaryMarkdown is required.');
+  }
+
+  return payload;
+}
+
 function normalizeReadingListBookPayload(book, index, usedSlugs) {
   if (!book || typeof book !== 'object' || Array.isArray(book)) {
     throw createHttpError(400, `books[${index}] must be an object.`);
@@ -759,7 +809,7 @@ function normalizeReadingListBookPayload(book, index, usedSlugs) {
     author: payload.author,
   }, usedSlugs);
 
-  const summaryMarkdown = normalizeOptionalText(book.summaryMarkdown, `books[${index}].summaryMarkdown`, { maxLength: 20000 });
+  const summaryMarkdown = normalizeOptionalText(book.summaryMarkdown, `books[${index}].summaryMarkdown`, { maxLength: READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH });
   const relatedPostSlug = normalizeOptionalText(book.relatedPostSlug, `books[${index}].relatedPostSlug`, { maxLength: 2048 });
   const relatedPostLabel = normalizeOptionalText(book.relatedPostLabel, `books[${index}].relatedPostLabel`, { maxLength: 120 });
   const finishedOn = normalizeOptionalText(book.finishedOn, `books[${index}].finishedOn`);
@@ -912,7 +962,7 @@ function getServerInstructions() {
   return [
     'Use this server as public context about Dmytro Omelian.',
     'Private bookshelf notes and bookshelf/reading-list write tools are available only when the request includes a valid admin API key.',
-    'Use get_reading_list to find reading-list book ids and current scores before calling update_reading_list_book.',
+    'Use get_reading_list to find reading-list book ids and current scores before calling update_reading_list_book; pass includeNotes to read saved summaries.',
     'Prefer exact dates and distinguish between blog posts, reading notes, and career timeline items.',
     'If information is not present in the resources or tool results, say so instead of guessing.',
   ].join(' ');
@@ -1256,7 +1306,7 @@ function formatReadingListBookDetailLine(book) {
   return `- [id ${book.id}] ${book.year}: **${book.title}** — ${book.author} (${book.slug}) — ${score}`;
 }
 
-function renderReadingListMarkdown(books, { yearFilter } = {}) {
+function renderReadingListMarkdown(books, { yearFilter, includeNotes = false } = {}) {
   if (books.length === 0) {
     return yearFilter
       ? `# Reading list\n\nNo books found for ${yearFilter}.`
@@ -1266,7 +1316,15 @@ function renderReadingListMarkdown(books, { yearFilter } = {}) {
   return [
     yearFilter ? `# Reading list (${yearFilter})` : '# Reading list',
     '',
-    ...books.map(formatReadingListBookDetailLine),
+    ...books.map((book) => {
+      const line = formatReadingListBookDetailLine(book);
+
+      if (!includeNotes || !book.summaryMarkdown) {
+        return line;
+      }
+
+      return `${line}\n\n${book.summaryMarkdown}`;
+    }),
   ].join('\n');
 }
 
@@ -1773,16 +1831,18 @@ async function getReadingList(args = {}) {
     ? null
     : normalizeRequiredInteger(args.year, 'year', { min: 1 });
   const limit = normalizeLimit(args.limit, 100, { min: 1, max: 500 });
+  const includeNotes = normalizeBoolean(args.includeNotes, false);
   const allBooks = await getReadingListEntries();
   const filteredBooks = yearFilter ? allBooks.filter((book) => book.year === yearFilter) : allBooks;
   const books = filteredBooks.slice(0, limit);
 
   return createToolResult({
-    text: renderReadingListMarkdown(books, { yearFilter }),
+    text: renderReadingListMarkdown(books, { yearFilter, includeNotes }),
     structuredContent: {
       totalCount: filteredBooks.length,
       returnedCount: books.length,
       yearFilter,
+      includeNotes,
       books: books.map((book) => ({
         id: book.id,
         year: book.year,
@@ -1791,6 +1851,7 @@ async function getReadingList(args = {}) {
         slug: book.slug,
         score: book.score ?? null,
         finishedOn: book.finishedOn ?? null,
+        ...(includeNotes ? { summaryMarkdown: book.summaryMarkdown ?? null } : {}),
       })),
     },
   });
@@ -1799,17 +1860,29 @@ async function getReadingList(args = {}) {
 async function updateReadingListBook(args = {}, context = {}) {
   ensurePrivateMcpAccess(context.headers);
   const id = normalizeRequiredInteger(args.id, 'id', { min: 1 });
-  const score = normalizeReadingListScoreInput(args.score);
-  const updatedBook = await updateReadingListEntry(id, { score });
+  const payload = normalizeReadingListUpdatePayload(args);
+  const updatedBook = await updateReadingListEntry(id, payload);
 
   if (!updatedBook) {
     throw createHttpError(404, `Reading-list entry ${id} was not found.`);
   }
 
-  return createToolResult({
-    text: score === null
+  let text;
+
+  if (payload.summaryMarkdown === undefined) {
+    text = payload.score === null
       ? `Cleared the score for **${updatedBook.title}** — ${updatedBook.author}.`
-      : `Set the score for **${updatedBook.title}** — ${updatedBook.author} to ${updatedBook.score}.`,
+      : `Set the score for **${updatedBook.title}** — ${updatedBook.author} to ${updatedBook.score}.`;
+  } else if (payload.score === undefined) {
+    text = `${payload.summaryMarkdown === null ? 'Cleared' : 'Updated'} the summary for **${updatedBook.title}** — ${updatedBook.author}.`;
+  } else {
+    const scoreAction = payload.score === null ? 'cleared the score' : `set the score to ${updatedBook.score}`;
+    const summaryAction = payload.summaryMarkdown === null ? 'cleared the summary' : 'updated the summary';
+    text = `Updated **${updatedBook.title}** — ${updatedBook.author}: ${scoreAction}; ${summaryAction}.`;
+  }
+
+  return createToolResult({
+    text,
     structuredContent: { book: createReadingListBookReference(updatedBook) },
   });
 }
@@ -2215,6 +2288,7 @@ function buildDocsPayload(requestUrl) {
           name: 'get_reading_list',
           arguments: {
             year: new Date().getFullYear(),
+            includeNotes: true,
           },
         },
       },
@@ -2227,6 +2301,18 @@ function buildDocsPayload(requestUrl) {
           arguments: {
             id: 1,
             score: 5,
+          },
+        },
+      },
+      updateReadingListBookNotes: {
+        jsonrpc: JSON_RPC_VERSION,
+        id: 9,
+        method: 'tools/call',
+        params: {
+          name: 'update_reading_list_book',
+          arguments: {
+            id: 1,
+            summaryMarkdown: 'Saved reading notes in Markdown.',
           },
         },
       },

@@ -329,9 +329,13 @@ describe('reading-list read and score tools', () => {
     expect(readTool).toBeDefined();
     expect(readTool.inputSchema.properties.year.minimum).toBe(1);
     expect(readTool.inputSchema.properties.limit.default).toBe(100);
+    expect(readTool.inputSchema.properties.includeNotes.type).toBe('boolean');
+    expect(readTool.inputSchema.properties.includeNotes.default).toBe(false);
     expect(updateTool).toBeDefined();
     expect(updateTool.inputSchema.properties.score.type).toEqual(['number', 'null']);
-    expect(updateTool.inputSchema.required).toEqual(['id', 'score']);
+    expect(updateTool.inputSchema.properties.summaryMarkdown.type).toEqual(['string', 'null']);
+    expect(updateTool.inputSchema.properties.summaryMarkdown.maxLength).toBe(100000);
+    expect(updateTool.inputSchema.required).toEqual(['id']);
   });
 
   test('returns public books with numeric ids and scores, filtered by year', async () => {
@@ -360,6 +364,22 @@ describe('reading-list read and score tools', () => {
     expect(mockGetReadingListEntries).toHaveBeenCalledWith();
   });
 
+  test('omits notes by default and includes them when includeNotes is true', async () => {
+    mockGetReadingListEntries.mockResolvedValue([
+      getBook({ id: 42, summaryMarkdown: 'Saved **note**' }),
+    ]);
+
+    const compactResult = await callTool('get_reading_list', { year: 2026 }, {});
+    const detailedResult = await callTool('get_reading_list', { year: 2026, includeNotes: true }, {});
+
+    expect(compactResult.structuredContent.includeNotes).toBe(false);
+    expect(compactResult.structuredContent.books[0]).not.toHaveProperty('summaryMarkdown');
+    expect(compactResult.content[0].text).not.toContain('Saved **note**');
+    expect(detailedResult.structuredContent.includeNotes).toBe(true);
+    expect(detailedResult.structuredContent.books[0].summaryMarkdown).toBe('Saved **note**');
+    expect(detailedResult.content[0].text).toContain('Saved **note**');
+  });
+
   test('updates only the score and preserves unspecified fields', async () => {
     const existing = getBook({ id: 42, score: 3, summaryMarkdown: 'Keep me' });
     mockUpdateReadingListEntry.mockImplementation(async (id, payload) => ({
@@ -382,6 +402,112 @@ describe('reading-list read and score tools', () => {
     });
   });
 
+  test('updates only the summary and omits score from the DB payload', async () => {
+    const existing = getBook({ id: 42, score: 3, summaryMarkdown: 'Old note' });
+    mockUpdateReadingListEntry.mockImplementation(async (id, payload) => ({
+      ...existing,
+      ...payload,
+      id,
+    }));
+
+    const result = await callTool('update_reading_list_book', { id: 42, summaryMarkdown: 'New note' });
+
+    expect(mockUpdateReadingListEntry).toHaveBeenCalledWith(42, { summaryMarkdown: 'New note' });
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.book.score).toBe(3);
+    expect(result.content[0].text).toMatch(/Updated the summary/);
+  });
+
+  test('keeps summary updates out of score-only calls', async () => {
+    const existing = getBook({ id: 42, score: 3, summaryMarkdown: 'Keep me' });
+    mockUpdateReadingListEntry.mockImplementation(async (id, payload) => ({
+      ...existing,
+      ...payload,
+      id,
+    }));
+
+    const result = await callTool('update_reading_list_book', { id: 42, score: 4.5 });
+
+    expect(mockUpdateReadingListEntry).toHaveBeenCalledWith(42, { score: 4.5 });
+    expect(result.structuredContent.book.score).toBe(4.5);
+    expect(result.content[0].text).toMatch(/Set the score/);
+  });
+
+  test('updates score and summary in one call', async () => {
+    mockUpdateReadingListEntry.mockImplementation(async (id, payload) => ({
+      ...getBook({ id }),
+      ...payload,
+      id,
+    }));
+
+    const result = await callTool('update_reading_list_book', {
+      id: 42,
+      score: 5,
+      summaryMarkdown: 'Both fields',
+    });
+
+    expect(mockUpdateReadingListEntry).toHaveBeenCalledWith(42, {
+      score: 5,
+      summaryMarkdown: 'Both fields',
+    });
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.book.score).toBe(5);
+  });
+
+  test('clears the summary with null while preserving the score', async () => {
+    mockUpdateReadingListEntry.mockImplementation(async (id, payload) => ({
+      ...getBook({ id, score: 3, summaryMarkdown: 'Old note' }),
+      ...payload,
+      id,
+    }));
+
+    const result = await callTool('update_reading_list_book', { id: 42, summaryMarkdown: null });
+
+    expect(mockUpdateReadingListEntry).toHaveBeenCalledWith(42, { summaryMarkdown: null });
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent.book.score).toBe(3);
+    expect(result.content[0].text).toMatch(/Cleared the summary/);
+  });
+
+  test('rejects non-string summary types before writing', async () => {
+    for (const summaryMarkdown of [true, false, 4, 0, [], ['note'], {}, { text: 'note' }]) {
+      const result = await callTool('update_reading_list_book', { id: 42, summaryMarkdown });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error).toMatch(/summaryMarkdown must be a string or null/);
+    }
+
+    expect(mockUpdateReadingListEntry).not.toHaveBeenCalled();
+  });
+
+  test('accepts notes above the old limit and at the 100,000-character boundary', async () => {
+    mockUpdateReadingListEntry.mockImplementation(async (id, payload) => ({
+      ...getBook({ id }),
+      ...payload,
+      id,
+    }));
+
+    const longNote = 'a'.repeat(26393);
+    const boundaryNote = 'b'.repeat(100000);
+
+    const longResult = await callTool('update_reading_list_book', { id: 42, summaryMarkdown: longNote });
+    const boundaryResult = await callTool('update_reading_list_book', { id: 42, summaryMarkdown: boundaryNote });
+
+    expect(longResult.isError).toBeUndefined();
+    expect(boundaryResult.isError).toBeUndefined();
+    expect(mockUpdateReadingListEntry).toHaveBeenNthCalledWith(1, 42, { summaryMarkdown: longNote });
+    expect(mockUpdateReadingListEntry).toHaveBeenNthCalledWith(2, 42, { summaryMarkdown: boundaryNote });
+  });
+
+  test('rejects notes over 100,000 characters without truncating or writing', async () => {
+    const overLimitNote = 'c'.repeat(100001);
+    const result = await callTool('update_reading_list_book', { id: 42, summaryMarkdown: overLimitNote });
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatch(/summaryMarkdown must be at most 100000 characters/);
+    expect(mockUpdateReadingListEntry).not.toHaveBeenCalled();
+  });
+
   test('requires the existing admin key for score updates', async () => {
     const result = await callTool('update_reading_list_book', { id: 42, score: 5 }, {});
 
@@ -401,7 +527,7 @@ describe('reading-list read and score tools', () => {
     const missingResult = await callTool('update_reading_list_book', { id: 42 });
 
     expect(missingResult.isError).toBe(true);
-    expect(missingResult.structuredContent.error).toMatch(/score is required/);
+    expect(missingResult.structuredContent.error).toMatch(/At least one of score or summaryMarkdown is required/);
     expect(mockUpdateReadingListEntry).not.toHaveBeenCalled();
   });
 

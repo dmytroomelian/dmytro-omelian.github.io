@@ -5,6 +5,7 @@ const path = require('path');
 const { Pool } = require('pg');
 const seedViews = require('../src/data/postViewsSeed.json');
 const { legacyReadingListEntries } = require('./reading-list-seed');
+const { READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH } = require('./reading-list-limits');
 
 const SCHEMA_FILE_PATH = path.join(process.cwd(), 'server', 'schema.sql');
 
@@ -597,7 +598,7 @@ async function syncReadingListSeedMetadata() {
       const title = sanitizeRequiredTextWithLimit(entry.title, 'title', 200);
       const author = sanitizeRequiredTextWithLimit(entry.author, 'author', 200);
       const slug = sanitizeRequiredReadingListSlug(entry.slug || entry.title, 'slug');
-      const summaryMarkdown = sanitizeOptionalText(entry.summaryMarkdown, { maxLength: 20000 });
+      const summaryMarkdown = sanitizeOptionalText(entry.summaryMarkdown, { maxLength: READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH });
       const relatedPostSlug = sanitizeOptionalBlogPostLinkTarget(entry.relatedPostSlug, 'relatedPostSlug');
       const relatedPostLabel = sanitizeOptionalText(entry.relatedPostLabel, { maxLength: 120 });
       const finishedOn = normalizeOptionalReadingListFinishedOn(entry.finishedOn);
@@ -1073,7 +1074,7 @@ async function createReadingListEntry(payload) {
   const hasSortOrder = payload.sortOrder !== undefined && payload.sortOrder !== null && payload.sortOrder !== '';
   const sortOrder = hasSortOrder ? normalizeRequiredInteger(payload.sortOrder, 'sortOrder') : null;
   const slug = sanitizeRequiredReadingListSlug(payload.slug, 'slug');
-  const summaryMarkdown = sanitizeOptionalText(payload.summaryMarkdown, { maxLength: 20000 });
+  const summaryMarkdown = sanitizeOptionalText(payload.summaryMarkdown, { maxLength: READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH });
   const relatedPostSlug = sanitizeOptionalBlogPostLinkTarget(payload.relatedPostSlug, 'relatedPostSlug');
   const relatedPostLabel = sanitizeOptionalText(payload.relatedPostLabel, { maxLength: 120 });
   const finishedOn = normalizeOptionalReadingListFinishedOn(payload.finishedOn);
@@ -1154,7 +1155,7 @@ async function updateReadingListEntry(entryId, payload) {
       'slug',
     );
     const nextSummaryMarkdown = payload.summaryMarkdown !== undefined
-      ? sanitizeOptionalText(payload.summaryMarkdown, { maxLength: 20000 })
+      ? sanitizeOptionalText(payload.summaryMarkdown, { maxLength: READING_LIST_SUMMARY_MARKDOWN_MAX_LENGTH })
       : existingEntry.summaryMarkdown;
     const nextRelatedPostSlug = payload.relatedPostSlug !== undefined
       ? sanitizeOptionalBlogPostLinkTarget(payload.relatedPostSlug, 'relatedPostSlug')
