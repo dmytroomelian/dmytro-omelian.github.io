@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getPublicReadingList } from '../../api/siteData';
 import BooksYearSection from './BooksYearSection';
 import { groupBooksByYear } from './readingList';
+import { Button } from '../ui/Button';
 
 import './BooksList.css';
 
@@ -64,7 +65,7 @@ function Books() {
         <>
           <hr className="books-divider" />
           <p className="books-bookshelf-link">
-            <Link to="/bookshelf" className="books-bookshelf-anchor">My bookshelf</Link>
+            <Button as={Link} to="/bookshelf" className="books-bookshelf-anchor" variant="text">My bookshelf</Button>
           </p>
         </>
       )}

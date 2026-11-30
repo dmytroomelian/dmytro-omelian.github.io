@@ -110,21 +110,22 @@
 .bookshelf-search-input {
   width: 100%;
   max-width: 340px;
-  border: 1px solid #ddd6c8;
-  background: transparent;
-  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fffdf8;
+  padding: 9px 12px;
   font: inherit;
   font-size: 14px;
   color: #1c1a17;
+  transition: border-color 140ms ease;
 }
 
 .bookshelf-search-input::placeholder {
   color: #9a9a9a;
 }
 
-.bookshelf-search-input:focus {
-  outline: none;
-  border-color: #999;
+.bookshelf-search-input:focus-visible {
+  border-color: var(--accent);
 }
 
 .bookshelf-search-count {

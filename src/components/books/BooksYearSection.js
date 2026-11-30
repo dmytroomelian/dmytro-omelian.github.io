@@ -2,6 +2,14 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import './BooksList.css';
 import { renderMarkdownToHtml } from '../../utils/markdown';
+import { IconButton } from '../ui/Button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '../ui/Dialog';
 import {
     getBookFinishedOn,
     getBookScore,
@@ -119,77 +127,54 @@ function getHoverMetaLabel(book) {
     return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-function BookNoteModal({ book, onClose }) {
-    const dialogTitleId = `book-note-title-${book.slug || book.title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')}`;
+function BookNoteModal({ book, onClose, onCloseAutoFocus }) {
     const summaryMarkdown = getBookSummary(book);
     const finishedOn = formatBookFinishedDate(getBookFinishedOn(book));
     const score = formatBookScore(getBookScore(book));
 
-    React.useEffect(() => {
-        if (typeof document === 'undefined') return undefined;
-
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-
-        return () => {
-            document.body.style.overflow = previousOverflow;
-        };
-    }, []);
-
-    React.useEffect(() => {
-        if (typeof window === 'undefined') return undefined;
-
-        const handleKeyDown = (event) => {
-            if (event.key === 'Escape') {
-                onClose();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [onClose]);
-
     return (
-        <div
-            className="book-note-overlay"
-            role="presentation"
-            onClick={onClose}
+        <Dialog
+            open
+            onOpenChange={(nextOpen) => {
+                if (!nextOpen) {
+                    onClose();
+                }
+            }}
         >
-            <article
+            <DialogContent
                 className="book-note-modal"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={dialogTitleId}
-                onClick={(event) => event.stopPropagation()}
+                onCloseAutoFocus={onCloseAutoFocus}
             >
-                <div className="book-note-header">
-                    <div>
-                        <p className="book-note-eyebrow">Book note</p>
-                        <h4 className="book-note-title" id={dialogTitleId}>
+                <header className="book-note-header">
+                    <div className="book-note-heading">
+                        <DialogTitle className="book-note-title">
                             {book.title}
-                        </h4>
-                        <p className="book-note-author">by {book.author}</p>
-                        {(finishedOn || score) && (
-                            <p className="book-note-meta">
-                                {finishedOn ? `Finished: ${finishedOn}` : null}
-                                {finishedOn && score ? ' · ' : null}
-                                {score ? `Score: ${score}` : null}
-                            </p>
-                        )}
+                        </DialogTitle>
+                        <DialogDescription asChild>
+                            <div className="book-note-description">
+                                <p className="book-note-author">by {book.author}</p>
+                                {(finishedOn || score) && (
+                                    <p className="book-note-meta">
+                                        {finishedOn ? `Finished: ${finishedOn}` : null}
+                                        {finishedOn && score ? ' · ' : null}
+                                        {score ? `Score: ${score}` : null}
+                                    </p>
+                                )}
+                            </div>
+                        </DialogDescription>
                     </div>
-                    <button
-                        type="button"
-                        className="book-note-close"
-                        onClick={onClose}
-                    >
-                        Close
-                    </button>
-                </div>
+                    <DialogClose asChild>
+                        <IconButton
+                            label="Close book note"
+                            size="md"
+                            className="book-note-close"
+                        >
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                            </svg>
+                        </IconButton>
+                    </DialogClose>
+                </header>
 
                 <div className="book-note-content">
                     {summaryMarkdown ? (
@@ -203,18 +188,20 @@ function BookNoteModal({ book, onClose }) {
                         <p className="book-note-empty">No written note yet.</p>
                     )}
                 </div>
-            </article>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }
 
 function BooksYearSection({ year, books }) {
     const [selectedBook, setSelectedBook] = React.useState(null);
+    const summaryTriggerRef = React.useRef(null);
     const bookCount = books.length;
 
-    const handleOpenSummary = (book) => {
+    const handleOpenSummary = (book, triggerElement) => {
         if (!hasBookSummary(book)) return;
 
+        summaryTriggerRef.current = triggerElement || null;
         setSelectedBook(book);
 
         if (typeof window !== 'undefined' && book.slug) {
@@ -234,6 +221,17 @@ function BooksYearSection({ year, books }) {
                 window.history.replaceState(null, '', pathname + search);
             }
         }
+    };
+
+    const handleCloseAutoFocus = (event) => {
+        const triggerElement = summaryTriggerRef.current;
+
+        if (triggerElement && typeof document !== 'undefined' && document.contains(triggerElement)) {
+            event.preventDefault();
+            triggerElement.focus();
+        }
+
+        summaryTriggerRef.current = null;
     };
 
     React.useEffect(() => {
@@ -276,7 +274,7 @@ function BooksYearSection({ year, books }) {
                                         <button
                                             type="button"
                                             className="book-title book-title-button has-summary"
-                                            onClick={() => handleOpenSummary(book)}
+                                            onClick={(event) => handleOpenSummary(book, event.currentTarget)}
                                         >
                                             {book.title}
                                         </button>
@@ -312,6 +310,7 @@ function BooksYearSection({ year, books }) {
                 <BookNoteModal
                     book={selectedBook}
                     onClose={handleCloseSummary}
+                    onCloseAutoFocus={handleCloseAutoFocus}
                 />
             )}
         </div>

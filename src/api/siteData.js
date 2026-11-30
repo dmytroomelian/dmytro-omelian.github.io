@@ -53,7 +53,12 @@ export async function getPublicQuestionLogs(questionId) {
 
 export async function getPublicReadingList() {
   const payload = await requestJson('/api/reading-list');
-  return payload.books || [];
+
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.books)) {
+    throw new Error('Could not load the reading list right now. Please try again in a moment.');
+  }
+
+  return payload.books;
 }
 
 export async function getCommentCounts(postSlugs = []) {

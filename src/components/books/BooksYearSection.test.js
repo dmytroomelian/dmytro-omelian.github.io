@@ -1,6 +1,6 @@
 import React from 'react';
 import userEvent from '@testing-library/user-event';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import BooksYearSection from './BooksYearSection';
 
@@ -43,7 +43,112 @@ describe('BooksYearSection', () => {
     );
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close book note' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(window.location.hash).toBe('');
+    });
+  });
+
+  test('moves focus into the dialog and restores it to the book title after Escape', async () => {
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BooksYearSection
+          year="2026"
+          books={[
+            {
+              id: 1,
+              title: 'Focus Book',
+              author: 'Author',
+              slug: 'focus-book',
+              summaryMarkdown: 'A note',
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Focus Book' });
+    // fireEvent keeps the click synchronous so Radix's focus/dismiss listeners are
+    // registered before we dispatch Escape (userEvent's async act batching leaves
+    // Radix 1.1.6's dismissable-layer index stale in jsdom).
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Focus Book' });
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Close book note' })).toHaveFocus();
+    });
+
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  test('traps focus, locks background scroll, and restores both after the close control', async () => {
+    const previousOverflow = document.body.style.overflow;
+
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BooksYearSection
+          year="2026"
+          books={[
+            {
+              id: 1,
+              title: 'Scroll Book',
+              author: 'Author',
+              summaryMarkdown: 'A note',
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Scroll Book' });
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Scroll Book' });
+    const closeButton = within(dialog).getByRole('button', { name: 'Close book note' });
+    await waitFor(() => expect(closeButton).toHaveFocus());
+    expect(document.body).toHaveAttribute('data-scroll-locked');
+
+    await userEvent.tab();
+    expect(closeButton).toHaveFocus();
+
+    fireEvent.click(closeButton);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(document.body).not.toHaveAttribute('data-scroll-locked');
+    expect(document.body.style.overflow).toBe(previousOverflow);
+  });
+
+  test('dismisses when the backdrop is pressed and clears the book hash', async () => {
+    window.history.replaceState(null, '', '/books#book-backdrop-book');
+
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BooksYearSection
+          year="2026"
+          books={[
+            {
+              id: 1,
+              title: 'Backdrop Book',
+              author: 'Author',
+              slug: 'backdrop-book',
+              summaryMarkdown: 'A note',
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('dialog', { name: 'Backdrop Book' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fireEvent.pointerDown(document.querySelector('.ui-dialog-overlay'), { pointerType: 'mouse' });
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
