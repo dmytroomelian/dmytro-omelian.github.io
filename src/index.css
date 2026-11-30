@@ -5,6 +5,8 @@
   --line: #e6e4dc;
   --line-strong: #b7b5ac;
   --accent: #195b3a;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "IBM Plex Sans", Helvetica, Arial, sans-serif;
+  --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
 }
 
 html {
@@ -15,7 +17,7 @@ html {
 body {
   margin: 0;
   background: var(--paper);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "IBM Plex Sans", Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
