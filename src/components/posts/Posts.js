@@ -8,6 +8,15 @@ import './Posts.css';
 
 export const posts = [
     {
+        id: 20,
+        slug: "aim-for-chartres",
+        title: "Aim for Chartres!",
+        author: "Dima Omelian",
+        date: "December 16, 2026",
+        preview: "How do you aim for Chartres when your job is to make one leaf?",
+        externalUrl: "https://www.learnedanyway.com/p/aim-for-chartres",
+    },
+    {
         id: 19,
         slug: "how-to-keep-writing",
         title: "How to keep writing",

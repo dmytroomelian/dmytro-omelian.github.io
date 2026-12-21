@@ -7,7 +7,7 @@ import LatestPostPopup, {
 } from './LatestPostPopup';
 
 const routerFuture = { v7_startTransition: true, v7_relativeSplatPath: true };
-const latestSlug = 'how-to-keep-writing';
+const latestSlug = 'aim-for-chartres';
 
 function renderPopup(props = {}) {
   return render(
@@ -42,8 +42,8 @@ test('waits five seconds, then links to the newest listed post', () => {
 
   advanceTime(1);
   expect(screen.getByRole('heading', { name: 'Check out my latest post!' })).toBeInTheDocument();
-  const link = screen.getByRole('link', { name: 'How to keep writing' });
-  expect(link).toHaveAttribute('href', 'https://www.learnedanyway.com/p/how-to-keep-writing');
+  const link = screen.getByRole('link', { name: 'Aim for Chartres!' });
+  expect(link).toHaveAttribute('href', 'https://www.learnedanyway.com/p/aim-for-chartres');
   expect(link).toHaveAttribute('target', '_blank');
   expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 });
