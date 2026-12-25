@@ -82,11 +82,10 @@ function LatestPostPopup({ post = getLatestListedPost() }) {
     return null;
   }
 
-  const externalUrl = post.externalUrl || post.substackUrl;
-  const postLinkProps = externalUrl
+  const postLinkProps = post.externalUrl
     ? {
         as: 'a',
-        href: externalUrl,
+        href: post.externalUrl,
         target: '_blank',
         rel: 'noopener noreferrer',
       }

@@ -24,9 +24,11 @@
     "start:react": "react-scripts start",
     "start:views": "node server/views-server.js",
     "preview": "node scripts/preview.js",
-    "build": "react-scripts build",
+    "build": "react-scripts build && node scripts/prerender.mjs",
+    "import:articles": "node scripts/import-learned-anyway.mjs",
     "test": "react-scripts test",
     "test:preview": "node --test scripts/preview.test.js",
+    "test:articles": "node --test scripts/articles.test.mjs",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {
@@ -48,6 +50,7 @@
     ]
   },
   "devDependencies": {
-    "gh-pages": "^6.1.1"
+    "gh-pages": "^6.1.1",
+    "turndown": "^7.2.5"
   }
 }

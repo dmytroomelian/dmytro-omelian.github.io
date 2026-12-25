@@ -10,6 +10,9 @@ const SOURCE_FILES = {
   achievements: path.join(ROOT_DIRECTORY, 'src', 'components', 'achievements', 'Achievements.js'),
   activities: path.join(ROOT_DIRECTORY, 'src', 'components', 'others', 'Others.js'),
 };
+const ARTICLES_FILE = path.join(ROOT_DIRECTORY, 'src', 'data', 'articles.json');
+const ARTICLES_DIRECTORY = path.join(ROOT_DIRECTORY, 'public', 'blog');
+const SITE_ORIGIN = 'https://domelian.com';
 const DEFAULT_AUTHOR = 'Dima Omelian';
 const monthMap = {
   Jan: 0,
@@ -196,15 +199,39 @@ function normalizeLinkedItem(item) {
   };
 }
 
-async function getBlogPosts() {
-  const posts = await parseArrayFromSource(
-    SOURCE_FILES.posts,
-    'const posts = ',
-    ';\n\nconst DEFAULT_AUTHOR =',
-    'blog posts',
-  );
+/** Articles imported from Learned Anyway by scripts/import-learned-anyway.mjs. */
+async function getArticles() {
+  const articles = JSON.parse(await readCachedFile(ARTICLES_FILE));
 
-  return posts.map(normalizePost);
+  return Promise.all(articles.map(async (article) => {
+    const markdown = await readCachedFile(path.join(ARTICLES_DIRECTORY, `${article.slug}.md`));
+
+    return {
+      ...article,
+      ...normalizePost(article),
+      markdown,
+      // Readers outside the site need absolute links.
+      content: [markdown.replace(/\]\(\//g, `](${SITE_ORIGIN}/`)],
+    };
+  }));
+}
+
+/** Every post, newest first, with the fields scripts/prerender.mjs needs. */
+async function getBlogPosts() {
+  const [articles, localPosts] = await Promise.all([
+    getArticles(),
+    parseArrayFromSource(
+      SOURCE_FILES.posts,
+      'const localPosts = ',
+      ';\n\nconst DEFAULT_AUTHOR =',
+      'blog posts',
+    ),
+  ]);
+
+  return [
+    ...articles,
+    ...localPosts.map((post) => ({ ...normalizePost(post), unlisted: Boolean(post.unlisted) })),
+  ].sort((left, right) => new Date(right.date) - new Date(left.date));
 }
 
 async function getExperienceContent() {
@@ -327,7 +354,7 @@ async function getStaticSiteContent() {
     news,
     achievements,
     activities,
-    blogPosts,
+    blogPosts: blogPosts.map(normalizePost),
   };
 }
 
@@ -560,7 +587,9 @@ function createExcerpt(value, query) {
 
 module.exports = {
   DEFAULT_AUTHOR,
+  SITE_ORIGIN,
   createExcerpt,
+  getBlogPosts,
   getStaticSiteContent,
   renderAboutMarkdown,
   renderBlogIndexMarkdown,

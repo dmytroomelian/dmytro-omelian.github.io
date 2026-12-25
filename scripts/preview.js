@@ -32,6 +32,7 @@ const CONTENT_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -211,8 +212,12 @@ function handleStaticRequest(req, res, pathname, buildDir) {
       return;
     }
 
-    // SPA fallback only applies to non-API routes that were not handled above.
-    sendFile(req, res, path.join(buildDir, 'index.html'), 200);
+    // Prerendered routes are directories with their own index.html. The SPA fallback
+    // only applies to non-API routes that were not handled above.
+    const routeIndex = path.join(filePath, 'index.html');
+    fs.access(routeIndex, (accessError) => {
+      sendFile(req, res, accessError ? path.join(buildDir, 'index.html') : routeIndex, 200);
+    });
   });
 }
 

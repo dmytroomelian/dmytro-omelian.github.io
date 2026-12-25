@@ -31,7 +31,7 @@
   ],
   "functions": {
     "api/index.mjs": {
-      "includeFiles": "{server/schema.sql,src/components/**/*.js}"
+      "includeFiles": "{server/schema.sql,src/components/**/*.js,src/data/articles.json,public/blog/*.md}"
     }
   }
 }

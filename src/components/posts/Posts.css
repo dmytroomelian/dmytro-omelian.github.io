@@ -244,6 +244,11 @@
   margin: 0 auto;
 }
 
+.selected-item h1 {
+  margin-bottom: 20px;
+  word-wrap: break-word;
+}
+
 .selected-item h2 {
   word-wrap: break-word;
 }
@@ -298,6 +303,58 @@
   font-size: 14px;
   font-style: italic;
   text-align: center;
+  color: #666;
+}
+
+.post-body h2,
+.post-body h3:not(.post-section-heading),
+.post-body h4 {
+  margin: 32px 0 12px;
+  line-height: 1.25;
+}
+
+.post-body h2 {
+  font-size: 24px;
+}
+
+.post-body h3:not(.post-section-heading) {
+  font-size: 19px;
+}
+
+.post-body h4 {
+  font-size: 16px;
+}
+
+.post-body blockquote {
+  margin: 20px 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--line);
+}
+
+.post-body hr {
+  margin: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.post-footnote-ref {
+  font-size: 0.75em;
+  line-height: 0;
+}
+
+.post-footnote-ref a {
+  padding: 0 2px;
+  text-decoration: none;
+}
+
+.selected-item .post-footnote {
+  font-size: 14px;
+  color: #666;
+}
+
+.selected-item .post-source {
+  margin: 32px 0;
+  font-size: 14px;
   color: #666;
 }
 
