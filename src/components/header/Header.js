@@ -11,7 +11,7 @@ function Header() {
                 </Link>
                 <nav aria-label="Main navigation">
                     <NavLink to="/experience">Experience</NavLink>
-                    <NavLink to="/blog">Writing</NavLink>
+                    <NavLink to="/blog">Blog</NavLink>
                     <NavLink to="/books">Books</NavLink>
                     <NavLink to="/contact">Contact</NavLink>
                 </nav>
