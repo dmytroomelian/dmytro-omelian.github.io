@@ -80,10 +80,7 @@ const work = [
 ];
 
 const writingPosts = posts
-    .filter((post) => !post.unlisted && (post.externalUrl || post.substackUrl))
-    .filter((post, index, items) => (
-        items.findIndex((item) => (item.externalUrl || item.substackUrl) === (post.externalUrl || post.substackUrl)) === index
-    ))
+    .filter((post) => !post.unlisted && post.substackUrl)
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
 const recentPosts = writingPosts.slice(0, 4);
@@ -204,17 +201,17 @@ function About() {
                     </h2>
                     <div className="about-list about-writing-list">
                         {recentPosts.map((post) => (
-                            <a className="about-list-item" href={post.externalUrl || post.substackUrl} target="_blank" rel="noreferrer" key={post.externalUrl || post.substackUrl}>
+                            <Link className="about-list-item" to={`/blog/${post.slug}`} key={post.slug}>
                                 <span className="about-list-line">
                                     <span className="about-list-title">{post.title}</span>
                                     <span className="about-list-dots" aria-hidden="true" />
                                     <span className="about-list-year">{post.date.replace(/^[A-Za-z]+ \d{1,2}, /, '')}</span>
                                 </span>
                                 <span className="about-list-description">{post.preview}</span>
-                            </a>
+                            </Link>
                         ))}
                     </div>
-                    <Button as="a" className="about-more-link" variant="text" href="https://domelian.substack.com/" target="_blank" rel="noreferrer">all writing</Button>
+                    <Button as={Link} className="about-more-link" variant="text" to="/blog">all writing</Button>
                 </section>
 
                 <section className="about-section about-news-section" id="now">

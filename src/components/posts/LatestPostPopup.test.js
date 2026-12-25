@@ -7,7 +7,8 @@ import LatestPostPopup, {
 } from './LatestPostPopup';
 
 const routerFuture = { v7_startTransition: true, v7_relativeSplatPath: true };
-const latestSlug = 'aim-for-chartres';
+const latestPost = getLatestListedPost();
+const latestSlug = latestPost.slug;
 
 function renderPopup(props = {}) {
   return render(
@@ -42,10 +43,9 @@ test('waits five seconds, then links to the newest listed post', () => {
 
   advanceTime(1);
   expect(screen.getByRole('heading', { name: 'Check out my latest post!' })).toBeInTheDocument();
-  const link = screen.getByRole('link', { name: 'Aim for Chartres!' });
-  expect(link).toHaveAttribute('href', 'https://www.learnedanyway.com/p/aim-for-chartres');
-  expect(link).toHaveAttribute('target', '_blank');
-  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  const link = screen.getByRole('link', { name: latestPost.title });
+  expect(link).toHaveAttribute('href', `/blog/${latestSlug}`);
+  expect(link).not.toHaveAttribute('target');
 });
 
 test('selects the newest dated listed post and handles an empty list', () => {
@@ -92,6 +92,23 @@ test('uses an internal route for posts without an external destination', () => {
 
   fireEvent.click(link);
   expect(screen.getByText('Post detail route')).toBeInTheDocument();
+});
+
+test('opens a post with an external destination in a new tab', () => {
+  renderPopup({
+    post: {
+      slug: 'external-post',
+      title: 'An external post',
+      date: 'November 1, 2026',
+      externalUrl: 'https://example.com/post',
+    },
+  });
+  advanceTime(5000);
+
+  const link = screen.getByRole('link', { name: 'An external post' });
+  expect(link).toHaveAttribute('href', 'https://example.com/post');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 });
 
 test.each(['button', 'Escape'])('dismisses with the %s and remembers it per post for the session', (method) => {

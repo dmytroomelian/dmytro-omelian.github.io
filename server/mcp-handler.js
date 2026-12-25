@@ -1979,7 +1979,8 @@ async function callTool(name, args = {}, context = {}) {
         commentCounts: staticContext.commentCounts,
       }),
       structuredContent: {
-        posts: posts.map((post) => ({
+        // Full articles are long. get_blog_post returns the content of one of them.
+        posts: posts.map(({ content, ...post }) => ({
           ...post,
           viewCount: staticContext.viewCounts[post.slug] || 0,
           commentCount: staticContext.commentCounts[post.slug] || 0,

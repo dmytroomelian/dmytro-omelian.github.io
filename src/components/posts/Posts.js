@@ -4,139 +4,13 @@ import { getCommentCounts } from '../../api/siteData';
 import PostComments, { DiscussionIcon, formatDiscussionLabel } from './PostComments';
 import NewsletterSignup from '../forms/NewsletterSignup';
 import { Button } from '../ui/Button';
+import articles from '../../data/articles.json';
+import { getPrerenderedArticle, loadArticleHtml } from './articleContent';
 import './Posts.css';
 
-export const posts = [
-    {
-        id: 20,
-        slug: "aim-for-chartres",
-        title: "Aim for Chartres!",
-        author: "Dima Omelian",
-        date: "December 16, 2026",
-        preview: "How do you aim for Chartres when your job is to make one leaf?",
-        externalUrl: "https://www.learnedanyway.com/p/aim-for-chartres",
-    },
-    {
-        id: 19,
-        slug: "how-to-keep-writing",
-        title: "How to keep writing",
-        author: "Dima Omelian",
-        date: "November 17, 2026",
-        preview: "Reflections on a habit I want to keep",
-        externalUrl: "https://www.learnedanyway.com/p/how-to-keep-writing",
-    },
-    {
-        id: 18,
-        slug: "my-monthly-wlog-in-sf-26-days",
-        title: "My wlog in SF: October, 2026",
-        author: "Dima Omelian",
-        date: "October 30, 2026",
-        preview: "Trying to understand the city, the people, and what I want to build.",
-        externalUrl: "https://domelian.substack.com/p/my-monthly-wlog-in-sf-26-days",
-    },
-    {
-        id: 17,
-        slug: "learning-the-social-rules-of-san",
-        title: "Learning the social rules of San Francisco",
-        author: "Dima Omelian",
-        date: "October 16, 2026",
-        preview: "DISCLAIMER: You might disagree with some of these points, and I’d be happy to discuss them and learn more.",
-        externalUrl: "https://domelian.substack.com/p/learning-the-social-rules-of-san",
-    },
-    {
-        id: 16,
-        slug: "why-good-writing-still-gets-ignored",
-        title: "Why Good Writing Still Gets Ignored",
-        author: "Dima Omelian",
-        date: "July 5, 2026",
-        preview: "What I am learning about the gap between writing something good and getting it read.",
-        externalUrl: "https://domelian.substack.com/p/why-good-writing-still-gets-ignored",
-    },
-    {
-        id: 15,
-        slug: "my-first-time-in-stockholm-thanks",
-        title: "My first time in Stockholm (thanks, YC!)",
-        author: "Dima Omelian",
-        date: "September 27, 2026",
-        preview: "Sometimes it takes almost five months to write about a two-day trip.",
-        externalUrl: "https://domelian.substack.com/p/my-first-time-in-stockholm-thanks",
-    },
-    {
-        id: 14,
-        slug: "think-real-hard",
-        title: "Think real hard",
-        author: "Dima Omelian",
-        date: "September 19, 2026",
-        preview: "Why do I feel guilty about thinking?",
-        externalUrl: "https://domelian.substack.com/p/think-real-hard",
-    },
-    {
-        id: 13,
-        slug: "1000-days-at-yc-company",
-        title: "1000 days at YC company",
-        author: "Dima Omelian",
-        date: "August 10, 2026",
-        preview: "What it feels like to join a small team.",
-        externalUrl: "https://domelian.substack.com/p/1000-days-at-yc-company",
-    },
-    {
-        id: 12,
-        slug: "how-to-start-writing-online",
-        title: "How to start writing online",
-        author: "Dima Omelian",
-        date: "July 24, 2026",
-        preview: "35 things I wish I knew before publishing my first post.",
-        externalUrl: "https://domelian.substack.com/p/how-to-start-writing-online",
-    },
-    {
-        id: 11,
-        slug: "what-i-learned-from-warren-buffett",
-        title: "What I learned from Warren Buffett and Charlie Munger",
-        author: "Dima Omelian",
-        date: "June 8, 2026",
-        preview: "Not investing advice - five ideas about how to think, how to work, and how to spend a life.",
-        externalUrl: "https://domelian.substack.com/p/what-i-learned-from-warren-buffett",
-    },
-    {
-        id: 10,
-        slug: "read-this-before-your-next-long-project",
-        title: "Read this before your next long project",
-        author: "Dima Omelian",
-        date: "May 18, 2026",
-        preview: "Notes from reading Jordan Mechner's Making of Prince of Persia.",
-        externalUrl: "https://domelian.substack.com/p/read-this-before-your-next-long-project",
-    },
-    {
-        id: 9,
-        slug: "dopamine",
-        title: "Hard blockers plus *mind work*",
-        author: "Dima Omelian",
-        date: "April 17, 2026",
-        preview: "I was 17 when I first noticed it.",
-        substackUrl: "https://domelian.substack.com/p/dopamine",
-        content: [
-            "i was 17 when i first noticed it.",
-            "i had been watching youtube for what i thought was 30 minutes, looked up, and 2–3 hours had passed. that feeling — the one where you can't remember what you actually watched, you just know it's gone — was the first thing about a screen that scared me.",
-            "i'm 23 now. so i've been in this fight for about six years.",
-            "in those six years i installed Opal. i installed lots of chrome extension that sounded serious enough. i deleted accounts. i uninstalled apps. i turned on screen time, grayscale mode, content filters. i tried app-locking apps, and then tried app-locking the app-locking apps (okey, lying, the last one i didn't try yet).",
-            "every single time, my brain found a way around it.",
-            "that's the part that surprised me the most. not that apps are addictive — everyone knows that. the surprising part is how creative my brain gets in moments of weakness. it treats every limit i set like a puzzle. \"this system is not ideal. there is a workaround somewhere.\" and there always is, because i'm the one who set the rules.",
-            "i would love to read real research on what the brain is doing in those moments. because it doesn't feel like me. it's faster. it's smarter at bypassing friction than i am at adding it.",
-            "so the first thing i learned: hard blockers don't work alone.",
-            "what actually works, for me, is hard blockers plus *mind work*. by mind work i mean visualizing what i'm actually trading when i open the app. sitting with the trigger that pulled me there — was i tired? bored? avoiding a hard conversation? — and trying to fix the trigger instead of the app.",
-            "Opal doesn't save you. Opal plus knowing why you were reaching for your phone at 11:47pm on a tuesday — that sometimes saves you.",
-            "the second thing i learned is harder to say.",
-            "the addiction changed shape as i changed. in the early years i thought the cost was productivity — hours lost to youtube, time i could have spent studying or building. i could do the math: *even one hour a week for six years is hundreds of hours*. i don't love that math. \"screen time\" is the wrong unit. the real cost was somewhere else.",
-            "i was less present at things that mattered. i missed jokes, references, whatever was going on — which sounds small, but it adds up into a quiet distance from the people around you. i started to notice it during family dinners. there are small moments i don't remember because i wasn't really in them.",
-            "no screen-time report will show you that.",
-            "i have a background in engineer and i know, roughly, the shape of the teams on the other side. they are very good. they run experiments. they have metrics for exactly how many seconds it takes me to re-open an app after i close it. they are paid a lot of money to make sure i open the app one more time today.",
-            "i'm not going to win this the way i thought i would at 17. i'm not going to install the right app. i'm not going to build the perfect routine that locks me out of everything for good. my brain is too smart for that, and they are way too smart for that.",
-            "so i don't have a system to sell you. i lose hours some weeks. i find the workaround. my brain is still smarter than my blockers in the moments it wants to be.",
-            "what i can do is keep noticing. keep asking what i was actually trying to feel when i reached for the phone. keep running small experiments on myself, and keep losing some of them.",
-            "and the thing that keeps me running them isn't discipline. it's fear. a specific fear — of what those hours actually cost.",
-            "— dmytro"
-        ]
-    },
+// Written for this site only. Learned Anyway articles come from src/data/articles.json,
+// which `npm run import:articles` generates.
+const localPosts = [
     {
         id: 8,
         slug: "1984-book-note",
@@ -325,43 +199,6 @@ export const posts = [
         ]
     },
     {
-        id: 5,
-        slug: "now-i-see-how-it-is-coming",
-        title: "Now I see how it is coming",
-        author: "Dima Omelian",
-        date: "March 9, 2026",
-        substackUrl: "https://domelian.substack.com/p/now-i-see-how-it-is-coming",
-        preview: "You're paying $9.99 a month for an app that does three things you care about and forty-seven you don't.",
-        content: [
-            "You're paying $9.99 a month for an app that does three things you care about and forty-seven you don't.",
-            "I know this because I've been you. For six years, I cycled through lots of productivity tools I could find. Notion, Todoist, TickTick, things I can't even remember the names of anymore. Each time, the pattern was the same: excitement, setup, migration of my entire database from the old tool, a few good weeks, then a slow fade. Not because the app broke. Because something felt off. Something slightly didn't fit. And then I'd spot a new one, think \"maybe this one works,\" and start all over again.",
-            "Thanks for reading experimenting is cool, i think! Subscribe for free to receive new posts and support my work.",
-            "Tiago Forte calls this \"tool churn\" - the endless cycle of switching productivity systems, not because they fail, but because the novelty wears off. Research from Wendy Wood's habit lab at Duke backs this up: the tool you use matters far less than the environment you build around it. At some point, I realized the same thing. It wasn't about the app. It was about mindset. The kind of mindset that lets you get things done even with a bullet-point list in Apple Notes.",
-            "But here's what shifted my thinking further: what if you didn't have to choose someone else's app at all?",
-            "What if you just built your own?",
-            "I'm not talking about building the next Spotify or replicating your telecom provider's app. Those live in a different category entirely - massive infrastructure, licensed content, millions of users. I'm talking about the smaller stuff. Habit trackers. Calorie counters. Personal dashboards. Journaling apps. The kind of tools where someone's product team made a hundred decisions about how you should organize your life - and got most of them slightly wrong.",
-            "Robin Sloan wrote a beautiful essay in 2020 called \"An App Can Be a Home-Cooked Meal.\" He built a tiny messaging app just for his family - no scale, no users, no App Store listing - and argued that not all software needs to be a product [1]. After reading it, I keep thinking about building one tool that sends the same message to all my family members. Since I don't have socials and everyone in my family uses different messaging apps, I'd find it useful to type a single message and have it distributed to all the right channels. Maggie Appleton later expanded on this idea, calling them \"home-cooked apps.\" Software should be personal, not mass-produced.",
-            "A year ago, that sounded idealistic. Now it's just... possible.",
-            { type: "heading", text: "My $10 habit tracker" },
-            "I don't have much iOS experience. A university course two years ago, and one vibe-coded habit tracking app. That's it. The app is not rocket science. It's simple. But it has exactly the set of features I want, arranged exactly the way I want them. Nothing crazy. And I've been using it for months.",
-            "Here's what surprised me: I feel connected to it. Even though I built it in a few hours with AI doing most of the heavy lifting, there's an attachment there that I never felt toward any app I downloaded. It's the same reason home-cooked food feels different from a restaurant meal - effort, ownership, and the absence of someone else's vision imposed on you.",
-            "My habit tracker isn't better than Todoist or TickTick in general. It's better for me. And that's the whole point. Personal software fits you in a way no product team would ever prioritize, because you're a market of one. And with TestFlight, your app doesn't have to stay personal - you can share it with close friends, family, or your whole class without ever publishing to the App Store [2].",
-            { type: "caption", text: "My app vibe-coded with Superapp :)" },
-            { type: "heading", text: "The math that kills subscriptions" },
-            "Here's the thing: people overcomplicate. Building your own app is just cheaper. Say you use three personal-utility apps - a habit tracker, a calorie counter, and some kind of daily planner. At $5-10 each per month, that's $180-360 a year. Every year. And you're still stuck with someone else's design choices.",
-            "An Apple Developer account costs $99 a year. Build all three apps yourself, and that's $33 per app - a one-time equivalent of three months of a single subscription. But unlike a subscription, the app doesn't expire. It's yours forever. You can update it whenever you want. And you can share it with up to 100 people via TestFlight for free - your family, your friends, your team. No one else pays a cent.",
-            "The more apps you build, the more absurd the subscription model looks. Five apps? That's $20 each. Ten? $10. Meanwhile, the subscription crowd is still paying $60-100 a month for tools they half-use. The economics aren't even close.",
-            { type: "heading", text: "Not everyone can do this yet" },
-            "I won't pretend there's no barrier. Right now, you still need the courage to download Xcode. You probably need to not be scared of something like Supabase for a backend. There's a gap between \"anyone can prompt an AI\" and \"anyone can ship an app to their phone.\"",
-            "But that gap is shrinking fast. Tools like Replit, Bolt, and Lovable are pushing toward a world where you don't need Xcode at all.",
-            "The strongest argument for building your own tools isn't that it's cheaper, though it is. It's that personal software fits you in a way that nothing off the shelf ever will.",
-            "If you disagree or want to share your own perspective, I'd love to hear it. Happy to discuss.",
-            { type: "heading", text: "References" },
-            "[1] Robin Sloan - \"An App Can Be a Home-Cooked Meal\" - Sloan built a messaging app for his family and argued that not all software needs to scale.",
-            "[2] Apple's TestFlight allows you to distribute apps to up to 100 people without publishing to the App Store."
-        ]
-    },
-    {
         id: 3,
         slug: "about-nvidia-way",
         title: "About Nvidia Way",
@@ -436,57 +273,11 @@ export const posts = [
             "additionally, i have a gpt project and the knowledge base is essays, memos, and my monthly update. i call it coach and talk to it from time to time :)."
         ]
     },
-    {
-        id: 1,
-        slug: "trying-to-experiment-with-different-concepts-of-writing",
-        title: "Here is my first piece that marks the beginning of it all",
-        date: "December 20, 2025",
-        preview: "Why do I think it would not work out?",
-        substackUrl: "https://domelian.substack.com/p/first-one",
-        unlisted: true,
-        content: [
-            "Trying to experiment with different concepts of writing.",
-            "Before I've already been writing for the last 400 days, mostly on LinkedIn. A few months ago, I started using X. For now, I'm not sure about my goals or what I want to achieve with it, but my motivation is pretty simple: it helps me think more clearly.",
-            "Why do I think it would not work out?",
-            "1. It makes writing a little bit complicated as the process\n2. I can make no difference and be useless because the newsletter format doesn't work on LinkedIn\n3. I'm bad at writing in such a format (but would be happy if I learn something along the way)\n4. Will not be able to do it consistently (without it, it doesn't really make sense)",
-            "But still, it is a weekly thing, and I'm curious to try.",
-            "Today, I would also like to share an experiment I've tried: flexible studying hours. I've started reading what I like, listening to podcasts I have been interested in for a long time, and taking a deep dive into different topics, all while asking myself various questions.",
-            "It is interesting how this process brings different ideas. You find intersections with what you are working on and possible futures. Allow your curiosity to explore a variety of interesting topics.",
-            "I will try to have more of those experiences, but sometimes it is hard to find an extra 6 hours. So maybe it makes sense to have them as 1-2 hour sections."
-        ]
-    },
-    {
-        id: 2,
-        slug: "2025-year-in-review-building-momentum-through-systems",
-        title: "My 2025 year in review",
-        date: "December 29, 2025",
-        substackUrl: "https://domelian.substack.com/p/2025-year-in-review",
-        preview: "2025 was about building momentum through systems: shipping at AiSDR, testing prototypes with real people, writing in public, growing up fast, and using tiny habits to turn time into compounding.",
-        content: [
-            "If I had to describe this year in one sentence, it would be: 2025 was about building momentum through systems.",
-            "Not big 'life goals,' but repeatable loops: shipping at AiSDR, building prototypes and testing them with people instead of just thinking about building, writing in public consistently, and growing up fast through relationships, moving, travel, and 'adult' responsibilities like investing.",
-            "One small trick quietly changed everything: writing monthly updates for a full year. It forced honesty, made progress visible, and turned 'time passing' into compounding.",
-            "This was a big shipping year at AiSDR, a YC-backed startup. I shipped a lot, but the interesting part isnt features. Its how I changed as a builder: better decision making, turning 'I dont know what to do' into clear plans, framing problems, picking directions, committing, and changing fast when wrong.",
-            "I became faster at going from idea to prototype and using feedback to decide whether to double down, iterate, or kill. Prioritization improved: choosing the few things that matter, saying no more, and protecting momentum, because in startups, focus is everything.",
-            "Communication also leveled up: writing early and often, crisp updates, clear tradeoffs, and fewer surprises. Ownership meant taking problems end to end, defining success, driving the work, and staying with it after launch. Shipping features is cool, but shipping better is the real win.",
-            "At Ideas Center UCU, three chapters stand out: public speaking, building the Ideas Center website, and helping with IdeasLab. I did nine lectures and talks (IdeasLab, Venture Camp Ukraine, etc.). Speaking is underrated; it forces clear thinking and reveals whether you truly understand your own ideas.",
-            "I also built ideascenter.ucu.edu.ua as a freelance project. Shipping something public that others depend on is a good kind of pressure. And I helped with building IdeasLab. Since November I havent worked at the Ideas Center UCU, but Im grateful for almost two years there and the experience it gave me.",
-            "On the building side, I got better at stopping the endless planning loop and testing reality fast. My loop became: find a real pain (often my own), build a scrappy prototype, put it in front of people and talk to them, then iterate based on what they do, not just what they say.",
-            "I built multiple prototypes and tested them with people. Some showed traction signals, including early paying users. The honest next step is committing long enough for compounding to kick in. Some examples: ai-calendar.com, lnksbot.com, and various small agents for personal use. This year also brought the first money from building SaaS.",
-            "Writing turned into a compounding engine. I used to see writing as 'content.' This year, it became a thinking and distribution system. I wrote monthly updates for 12 months, posted daily on LinkedIn (around 3,600 followers and roughly 500,000 impressions), started a LinkedIn newsletter (~380 subscribers), and wrote on X with a small audience but surprisingly high reach (about 389,000 impressions).",
-            "The best part wasnt the metrics, but the identity shift: writing made me think more clearly. A set of tiny habits became my operating system: daily journaling, a calendar-first life, monthly planning instead of yearly fantasies, no mindless scrolling with aggressive limits on social media, short feedback loops of build-test-learn, and reading around 22 books while making reading a consistent habit.",
-            "When I stop doing these small systems, my output drops fast. On the health side, tennis became a real pillar instead of a random hobby, and the gym was consistent for parts of the year. But I also discovered a painful truth: travel and moving still break my baseline.",
-            "One of my goals now is to build a more reliable system that survives travel and life changes, not just ideal weeks. This year was also geographically dense: Kyiv, Cherkasy, Bukovel, Morshyn, Kamianets, Ivano-Frankivsk (including a goat farm), multiple trips to Poltavshchyna, Faine Misto and mountain trips, Poland, Slovakia, Austria, Hungary, Italy, France, and moving to Poland.",
-            "Travel was fun and energizing, but also a reminder that mobility without systems kills consistency. On the investing side, this was my first real year of learning. I built a pipeline with Interactive Brokers, a process, dedicated learning time, and I started buying stocks  making the classic mistake of over-diversifying.",
-            "I studied quality resources, including Poor Charlies Almanack and other investing thinking. I still see gaps: I need a clearer written investing framework where rules beat vibes, I want fewer, more researched bets instead of chasing hype, and I keep a small domain portfolio mostly for fun.",
-            "I dont share much publicly about relationships, but they matter a lot to how this year felt. I wont go into detail here, other than to say: I love you, Po.",
-            "Looking ahead, I dont set yearly goals. I prefer monthly goals and short feedback loops. But I do have a direction for 2026: fewer, clearer bets; protecting my baseline (sleep, health, focus); investing heavily into health; and doing more small pet projects as personal R&D.",
-            "There is so much interesting stuff happening around. I dont need a perfect plan  just a few good bets, defended focus, and the systems to let compounding do its work."
-        ]
-    }
 ];
 
 const DEFAULT_AUTHOR = 'Dima Omelian';
+
+export const posts = [...articles, ...localPosts];
 
 function getPostAuthor(post) {
     return post.author || DEFAULT_AUTHOR;
@@ -517,8 +308,7 @@ function PostMeta({ date, commentCount, discussionHref, selected = false }) {
 }
 
 function PostListItem({ post, commentCountsBySlug }) {
-    const publishedUrl = post.externalUrl || post.substackUrl;
-    const isExternalPost = Boolean(publishedUrl);
+    const isExternalPost = Boolean(post.externalUrl);
     const className = `post-item${post.image ? ' post-item-with-image' : ''}${isExternalPost ? ' post-item-external' : ''}`;
     const content = (
         <>
@@ -553,7 +343,7 @@ function PostListItem({ post, commentCountsBySlug }) {
         return (
             <a
                 key={post.id}
-                href={publishedUrl}
+                href={post.externalUrl}
                 className={className}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -655,6 +445,46 @@ function renderContentBlock(block, index) {
     return null;
 }
 
+function ArticleBody({ slug }) {
+    const [html, setHtml] = useState(() => getPrerenderedArticle(slug));
+    const [hasError, setHasError] = useState(false);
+
+    useEffect(() => {
+        if (html !== null) {
+            return undefined;
+        }
+
+        let isActive = true;
+
+        loadArticleHtml(slug)
+            .then((nextHtml) => {
+                if (isActive) {
+                    setHtml(nextHtml);
+                }
+            })
+            .catch(() => {
+                if (isActive) {
+                    setHasError(true);
+                }
+            });
+
+        return () => {
+            isActive = false;
+        };
+    }, [html, slug]);
+
+    if (hasError) {
+        return <p>Could not load the article. Please refresh the page or read it on Learned Anyway.</p>;
+    }
+
+    if (html === null) {
+        return <p>Loading...</p>;
+    }
+
+    // The HTML comes from this repository's own markdown files.
+    return <div dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
 function Posts() {
     const writingRef = useRef(null);
     const [commentCountsBySlug, setCommentCountsBySlug] = useState({});
@@ -693,8 +523,8 @@ function Posts() {
                     .filter((post) => !post.unlisted)
                     .sort((a, b) => new Date(b.date) - new Date(a.date))
                     .filter((post, index, items) => {
-                        const key = post.externalUrl || post.substackUrl || post.slug;
-                        return items.findIndex((item) => (item.externalUrl || item.substackUrl || item.slug) === key) === index;
+                        const key = post.externalUrl || post.slug;
+                        return items.findIndex((item) => (item.externalUrl || item.slug) === key) === index;
                     })
                     .map(post => (
                         <PostListItem
@@ -715,7 +545,7 @@ export function PostDetail() {
     const [commentCount, setCommentCount] = useState();
     const [showEnglish, setShowEnglish] = useState(false);
     const hasEnglish = Boolean(item?.englishContent?.length);
-    const contentToRender = item && !item.externalUrl
+    const contentToRender = item?.content
         ? (showEnglish && hasEnglish ? item.englishContent : item.content)
         : [];
     const backlinks = Array.isArray(item?.backlinks)
@@ -725,6 +555,19 @@ export function PostDetail() {
     useEffect(() => {
         setShowEnglish(false);
     }, [slug]);
+
+    useEffect(() => {
+        if (!item) {
+            return undefined;
+        }
+
+        const previousTitle = document.title;
+        document.title = item.seoTitle || item.title;
+
+        return () => {
+            document.title = previousTitle;
+        };
+    }, [item]);
 
     useEffect(() => {
         if (item?.externalUrl) {
@@ -762,7 +605,7 @@ export function PostDetail() {
         <div className='posts-container'>
             <div className="selected-item">
                 <Button as={Link} to="/blog" className="go-back" variant="text">Go back to blog</Button>
-                <h2>{item.title}</h2>
+                <h1>{item.title}</h1>
                 <p className="post-author">{getPostAuthor(item)}</p>
                 <PostMeta
                     date={item.date}
@@ -788,8 +631,16 @@ export function PostDetail() {
                     <NewsletterSignup key={slug} contentRef={writingRef} />
                 </div>
                 <div className="post-body" ref={writingRef}>
-                    {contentToRender.map(renderContentBlock)}
+                    {item.content
+                        ? contentToRender.map(renderContentBlock)
+                        : <ArticleBody key={slug} slug={slug} />}
                 </div>
+                {item.substackUrl && (
+                    <p className="post-source">
+                        Originally published on{' '}
+                        <a href={item.substackUrl} target="_blank" rel="noopener noreferrer">Learned Anyway</a>.
+                    </p>
+                )}
                 <PostComments
                     postSlug={item.slug}
                     postTitle={item.title}
