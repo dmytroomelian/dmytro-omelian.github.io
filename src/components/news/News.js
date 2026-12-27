@@ -10,6 +10,7 @@ const newsItems = [
     { date: "Oct 2026", description: "2 years of daily writing, with 1.1 million views in the past year" },
     { date: "Sep 2026", description: "Left AiSDR after 3 years" },
     { date: "Aug 2026", description: "Joined ", links: [{ text: "Hyperjump 001", url: "https://hyperjump.dev/" }], suffix: " and received $75,000 in funding" },
+    { date: "Jul 2026", description: "My Reddit writing reached 1.5–2 million views and 4,000 karma in one month", link: { text: "what I learned", url: "https://domelian.com/blog/why-good-writing-still-gets-ignored" } },
     { date: "Jan 2026", description: "Moved to Warsaw, Poland" },
     { date: "Jan 2026", description: "Started working on x-ai-agent pet-project and doing some social engineering there :)" },
     { date: "Oct 2025", description: "1 year of daily writing on LinkedIn with 400,000 impressions and 3,100 followers" },
