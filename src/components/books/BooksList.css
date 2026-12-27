@@ -1,193 +1,60 @@
 .books-list-container {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  align-items: center;
   width: min(680px, calc(100% - 48px));
   margin: 0 auto;
   padding: 76px 0 110px;
   font-size: var(--type-body);
-  line-height: var(--type-body-leading);
-}
-
-.books-list-container.books-index-page {
-  width: min(884px, calc(100% - 48px));
-}
-
-.books-header {
-  width: 100%;
-  margin-bottom: 32px;
 }
 
 .books-list-container .books-container-title {
-  margin: 0;
+  margin: 0 0 8px;
   font-size: var(--type-page-title);
   line-height: var(--type-page-title-leading);
   letter-spacing: var(--type-page-title-tracking);
   font-weight: var(--type-page-title-weight);
-  overflow-wrap: anywhere;
 }
 
 .books-container-intro {
-  margin: 8px 0 0;
+  margin: 0 0 34px;
   color: var(--muted);
   font-size: var(--type-body);
   line-height: var(--type-body-leading);
 }
 
-.books-layout {
-  display: grid;
-  grid-template-columns: 176px minmax(0, 1fr);
-  gap: 28px;
-  align-items: start;
-  width: 100%;
-}
-
-.books-list-main {
-  min-width: 0;
-  width: 100%;
-}
-
-.books-index-disclosure {
-  position: sticky;
-  top: 24px;
-  min-width: 0;
-}
-
-.books-index-disclosure > summary {
-  display: none;
-}
-
-.books-index {
-  font-size: var(--type-meta-small);
-  color: var(--muted);
-}
-
-.books-index-year + .books-index-year {
-  margin-top: 14px;
-}
-
-.books-index-year > summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 0;
-  cursor: pointer;
-  list-style: none;
-  font-size: var(--type-meta-small);
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.books-index-year > summary::-webkit-details-marker {
-  display: none;
-}
-
-.books-index-year > summary::before {
-  content: '';
-  flex-shrink: 0;
-  width: 5px;
-  height: 5px;
-  border-right: 1px solid currentColor;
-  border-bottom: 1px solid currentColor;
-  transform: rotate(-45deg);
-  transition: transform 0.15s ease;
-}
-
-.books-index-year[open] > summary::before {
-  transform: rotate(45deg);
-}
-
-.books-index-year > summary:hover {
-  color: var(--ink);
-}
-
-.books-index-list {
-  margin: 6px 0 0;
-  padding: 0 0 0 10px;
-  list-style: none;
-  border-left: 1px solid var(--line);
-}
-
-.books-index-list li + li {
-  margin-top: 2px;
-}
-
-.books-index-link {
-  display: block;
-  padding: 2px 0;
-  color: var(--muted);
-  font-size: var(--type-meta-small);
-  line-height: 1.4;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.books-index-link:hover,
-.books-index-link:focus-visible {
-  color: var(--ink);
-}
-
-.books-by-year {
-  min-width: 0;
-}
-
 .books-by-year h3 {
-  margin: 36px 0 0;
+  font-size: var(--type-meta);
+  margin: 42px 0 14px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
-  font-size: var(--type-meta);
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--ink);
-}
-
-.books-by-year:first-child h3 {
-  margin-top: 0;
 }
 
 .books-year-count {
-  color: var(--muted);
-  font-size: var(--type-meta-small);
+  color: #8a8a8a;
+  font-size: 0.58em;
   font-weight: 400;
   white-space: nowrap;
 }
 
 .books-by-year ul {
   list-style: none;
-  margin: 0;
   padding: 0;
-  min-width: 0;
 }
 
 .books-by-year li {
-  margin: 0;
-  padding: 14px 0 16px;
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
   color: var(--ink);
   font-size: var(--type-body);
-  line-height: var(--type-body-leading);
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  scroll-margin-top: 24px;
 }
 
 .books-by-year li[data-book-meta]:hover::after,
 .books-by-year li[data-book-meta]:focus-within::after {
   content: " \00B7 " attr(data-book-meta);
-  color: var(--muted);
-  font-size: var(--type-meta-small);
+  color: #9a9a9a;
 }
 
 .books-feedback {
-  width: 100%;
   margin: 18px 0;
-  color: var(--muted);
-  font-size: var(--type-body);
-  line-height: var(--type-body-leading);
+  color: #333333;
 }
 
 .books-feedback-error {
@@ -195,35 +62,61 @@
 }
 
 .book-title {
-  overflow-wrap: anywhere;
+  cursor: default;
 }
 
-.book-title-link,
+.book-title-button {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
 .book-title.has-summary {
   cursor: pointer;
-  color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
-.book-title-link:hover,
-.book-title-link:focus-visible,
 .book-title.has-summary:hover,
 .book-title.has-summary:focus-visible {
   color: var(--accent);
 }
 
-.book-related-link {
+.book-title-link {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  color: inherit;
+}
+
+.book-title-link:hover,
+.book-title-link:focus-visible {
   color: var(--accent);
+}
+
+.book-title-button:focus-visible,
+.book-note-close:focus-visible {
+  outline: 2px solid #14532d;
+  outline-offset: 3px;
+}
+
+.book-related-link {
+  margin-left: 0.3rem;
+  color: #14532d;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .book-related-link:hover,
 .book-related-link:focus-visible {
-  color: var(--ink);
+  color: #0f3f22;
 }
 
 .books-divider {
@@ -419,70 +312,8 @@
   border: 1px solid var(--line);
 }
 
-@media (max-width: 900px) {
-  .books-list-container.books-index-page {
-    width: min(100% - 48px, 680px);
-  }
-
-  .books-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  .books-index-disclosure {
-    position: static;
-    width: 100%;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-  }
-
-  .books-index-disclosure > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 0;
-    cursor: pointer;
-    list-style: none;
-    font-size: var(--type-meta-small);
-    font-weight: 600;
-    line-height: 1.4;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .books-index-disclosure > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .books-index-disclosure > summary::after {
-    content: '+';
-    font-size: 16px;
-    font-weight: 400;
-    line-height: 1;
-    color: var(--muted);
-  }
-
-  .books-index-disclosure[open] > summary::after {
-    content: '−';
-  }
-
-  .books-index {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 12px 24px;
-    padding: 2px 0 14px;
-  }
-
-  .books-index-year + .books-index-year {
-    margin-top: 0;
-  }
-}
-
-@media (max-width: 640px) {
-  .books-list-container,
-  .books-list-container.books-index-page,
-  .books-list-container.book-review-page {
+@media (max-width: 600px) {
+  .books-list-container {
     width: min(100% - 32px, 680px);
     padding: 64px 0 84px;
   }

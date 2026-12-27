@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import Books from './Books';
 import { normalizeReadingList } from './readingList';
@@ -71,72 +71,13 @@ describe('Books', () => {
     ]);
   });
 
-  test('renders a year-grouped index covering every listed book with unique row anchors', async () => {
+  test('keeps the original single-column reading list', async () => {
     const { container } = renderBooks();
 
-    const nav = await screen.findByRole('navigation', { name: 'Books index' });
-    const indexLinks = Array.from(nav.querySelectorAll('a.books-index-link'));
-    const rows = Array.from(container.querySelectorAll('.books-list-main .book-row'));
-
-    expect(indexLinks).toHaveLength(sampleBooks.length);
-    expect(rows).toHaveLength(sampleBooks.length);
-
-    const hrefs = indexLinks.map((link) => link.getAttribute('href'));
-    expect(new Set(hrefs).size).toBe(indexLinks.length);
-    hrefs.forEach((href) => {
-      expect(href).toMatch(/^#reading-[a-z0-9-]+$/);
-      expect(document.getElementById(href.slice(1))).toHaveClass('book-row');
-    });
-    expect(rows.map((row) => `#${row.id}`)).toEqual(hrefs);
-    expect(indexLinks.map((link) => link.textContent)).toEqual([
-      'First',
-      'Second',
-      'Earlier book',
-      'Later book',
-    ]);
-
-    expect(within(nav).getByText('2026').closest('details')).toHaveAttribute('open');
-    expect(within(nav).getByText('2025').closest('details')).not.toHaveAttribute('open');
-  });
-
-  test('scrolls to a book row from the index without changing the route', async () => {
-    Element.prototype.scrollIntoView = jest.fn();
-    renderBooks();
-
-    const nav = await screen.findByRole('navigation', { name: 'Books index' });
-    const link = within(nav).getByRole('link', { name: 'Earlier book' });
-    const row = document.getElementById('reading-earlier-book');
-
-    expect(fireEvent.click(link)).toBe(false);
-    expect(row.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    expect(screen.getByRole('heading', { level: 1, name: "Books I've read" })).toBeInTheDocument();
-  });
-
-  test('collapses the index disclosure on narrow screens', async () => {
-    const originalMatchMedia = window.matchMedia;
-    window.matchMedia = jest.fn((query) => ({
-      matches: query === '(max-width: 900px)',
-      media: query,
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    }));
-
-    try {
-      renderBooks();
-
-      const disclosure = (await screen.findByText('Index')).closest('details');
-      expect(disclosure).not.toHaveAttribute('open');
-      expect(screen.getByRole('navigation', { name: 'Books index', hidden: true }))
-        .toBeInTheDocument();
-      fireEvent.click(screen.getByText('Index'));
-      await waitFor(() => expect(disclosure).toHaveAttribute('open'));
-    } finally {
-      if (originalMatchMedia) {
-        window.matchMedia = originalMatchMedia;
-      } else {
-        delete window.matchMedia;
-      }
-    }
+    await screen.findByRole('heading', { level: 3, name: /2026/ });
+    expect(container.querySelector('.books-list-container')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Books index' })).not.toBeInTheDocument();
+    expect(container.querySelector('.books-layout')).not.toBeInTheDocument();
   });
 
   test('redirects a legacy book-summary hash link to the review route', async () => {
