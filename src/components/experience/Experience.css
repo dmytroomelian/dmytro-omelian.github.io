@@ -3,6 +3,7 @@
   width: min(680px, calc(100% - 48px));
   margin: 0 auto;
   padding: 76px 0 110px;
+  font-size: var(--type-body);
 }
 
 .experience-container > h1:first-child {
@@ -11,10 +12,10 @@
 
 .experience-container h1 {
   margin: 0 0 36px;
-  font-size: 36px;
-  line-height: 1.1;
-  letter-spacing: -0.045em;
-  font-weight: 560;
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-leading);
+  letter-spacing: var(--type-page-title-tracking);
+  font-weight: var(--type-page-title-weight);
 }
 
 .experience-container h2 {
@@ -39,14 +40,14 @@
 .experience-box h4 {
   margin: 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: var(--type-body);
   font-weight: 500;
 }
 
 .experience-box > p {
   margin: 8px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--type-meta);
 }
 
 .descriptions-box {

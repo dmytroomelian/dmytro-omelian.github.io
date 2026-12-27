@@ -2,6 +2,7 @@
   width: min(500px, calc(100% - 40px));
   margin: 0 auto;
   padding-bottom: 72px;
+  font-size: var(--type-body);
 }
 
 .about-hero {
@@ -10,11 +11,11 @@
 
 .about-hero h1 {
   margin: 0;
-  font-size: 22px;
-  line-height: 1.35;
-  letter-spacing: -0.025em;
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-leading);
+  letter-spacing: var(--type-page-title-tracking);
   color: var(--ink);
-  font-weight: 400;
+  font-weight: var(--type-page-title-weight);
 }
 
 .about-hero h1 strong {
@@ -23,8 +24,8 @@
 
 .about-intro {
   margin: 26px 0 0;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: var(--type-body);
+  line-height: var(--type-body-leading);
   color: var(--muted);
 }
 
@@ -36,16 +37,15 @@
 
 .about-quote-text {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 15px;
+  font-size: var(--type-body);
   font-style: italic;
-  line-height: 1.55;
+  line-height: var(--type-body-leading);
   color: var(--ink);
 }
 
 .about-quote-source {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--type-meta-small);
   line-height: 1.4;
   color: var(--muted);
 }
@@ -74,7 +74,7 @@
 
 .about-links a {
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--type-meta);
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
   text-underline-offset: 3px;
@@ -102,7 +102,7 @@
   align-items: center;
   gap: 8px;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--type-meta-small);
   text-decoration: none;
 }
 
@@ -127,14 +127,14 @@
 
 .about-section > h2 {
   margin: 0 0 16px;
-  font-size: 12px;
+  font-size: var(--type-meta-small);
   font-weight: 500;
 }
 
 .about-section-count {
   margin-left: 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--type-meta-small);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -187,14 +187,14 @@
 
 .about-list-title {
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 400;
   transition: color 140ms ease;
 }
 
 .about-list-role {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--type-meta-small);
   white-space: nowrap;
 }
 
@@ -205,18 +205,18 @@
 
 .about-list-meta {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--type-meta-small);
   white-space: nowrap;
 }
 
 .about-list-year {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--type-meta-small);
   white-space: nowrap;
 }
 
 .about-list-status {
-  font-size: 11px;
+  font-size: var(--type-meta-small);
   white-space: nowrap;
 }
 
@@ -234,7 +234,7 @@
   display: block;
   margin-top: 2px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--type-meta);
   line-height: 1.4;
 }
 
@@ -263,7 +263,7 @@
 
   .about-intro {
     margin-top: 24px;
-    font-size: 14px;
+    font-size: var(--type-body);
   }
 
   .about-links {
@@ -276,7 +276,7 @@
 
   .about-nav a {
     gap: 5px;
-    font-size: 11px;
+    font-size: var(--type-meta-small);
   }
 
   .about-section {

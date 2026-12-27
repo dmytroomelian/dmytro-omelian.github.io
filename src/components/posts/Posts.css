@@ -6,6 +6,7 @@
   width: min(680px, calc(100% - 48px));
   padding: 76px 0 110px;
   margin: 0 auto;
+  font-size: var(--type-body);
 }
 
 .writing-header {
@@ -20,9 +21,10 @@
 
 .posts-container h1 {
   margin: 0;
-  font-size: 36px;
-  line-height: 1.1;
-  letter-spacing: -0.045em;
+  font-size: var(--type-page-title);
+  font-weight: var(--type-page-title-weight);
+  line-height: var(--type-page-title-leading);
+  letter-spacing: var(--type-page-title-tracking);
 }
 
 @media (max-width: 640px) {
@@ -89,7 +91,7 @@
 
 .post-item-external h3 {
   margin-bottom: 0;
-  font-size: 17px;
+  font-size: var(--type-card-title);
   line-height: 1.25;
 }
 
@@ -99,7 +101,7 @@
 
 .post-item h3 {
   margin: 0 0 8px 0;
-  font-size: 17px;
+  font-size: var(--type-card-title);
   font-weight: 600;
 }
 
@@ -113,7 +115,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 8px 0;
-  font-size: 14px;
+  font-size: var(--type-meta);
   color: #666;
 }
 
@@ -156,7 +158,7 @@
 
 .post-author {
   margin: 0 0 8px 0;
-  font-size: 12px;
+  font-size: var(--type-meta-small);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #444;
@@ -178,7 +180,7 @@
   border: 1px solid #d4d4d4;
   background: #f8fafc;
   color: #111827;
-  font-size: 12px;
+  font-size: var(--type-meta-small);
   font-weight: 600;
   text-decoration: none;
   transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
@@ -197,7 +199,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  font-size: 13px;
+  font-size: var(--type-meta);
   font-weight: 600;
   color: #1f2937;
   cursor: pointer;
@@ -217,8 +219,8 @@
 
 .post-preview {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--type-body);
+  line-height: var(--type-body-leading);
   color: #333;
 }
 
@@ -226,7 +228,7 @@
   display: inline-block;
   margin-top: 10px;
   color: #555555;
-  font-size: 14px;
+  font-size: var(--type-meta);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -277,7 +279,7 @@
 
 .post-figcaption {
   margin-top: 10px;
-  font-size: 13px;
+  font-size: var(--type-meta);
   text-align: center;
   color: #666;
 }
@@ -300,7 +302,7 @@
 
 .post-caption {
   margin: 20px 0 30px 0;
-  font-size: 14px;
+  font-size: var(--type-meta);
   font-style: italic;
   text-align: center;
   color: #666;
@@ -348,14 +350,18 @@
 }
 
 .selected-item .post-footnote {
-  font-size: 14px;
+  font-size: var(--type-meta);
   color: #666;
 }
 
 .selected-item .post-source {
   margin: 32px 0;
-  font-size: 14px;
+  font-size: var(--type-meta);
   color: #666;
+}
+
+.post-body {
+  font-size: 16px;
 }
 
 .go-back {

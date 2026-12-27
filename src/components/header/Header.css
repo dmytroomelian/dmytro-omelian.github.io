@@ -14,7 +14,7 @@
 
 .site-name {
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 650;
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -30,7 +30,7 @@
 .site-header nav a {
   color: var(--muted);
   text-decoration: none;
-  font-size: 14px;
+  font-size: var(--type-body);
   transition: color 140ms ease;
 }
 

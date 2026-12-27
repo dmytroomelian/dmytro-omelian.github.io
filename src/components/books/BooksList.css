@@ -3,24 +3,26 @@
   width: min(680px, calc(100% - 48px));
   margin: 0 auto;
   padding: 76px 0 110px;
+  font-size: var(--type-body);
 }
 
 .books-list-container .books-container-title {
   margin: 0 0 8px;
-  font-size: 36px;
-  line-height: 1.1;
-  letter-spacing: -0.045em;
-  font-weight: 560;
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-leading);
+  letter-spacing: var(--type-page-title-tracking);
+  font-weight: var(--type-page-title-weight);
 }
 
 .books-container-intro {
   margin: 0 0 34px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--type-body);
+  line-height: var(--type-body-leading);
 }
 
 .books-by-year h3 {
-  font-size: 14px;
+  font-size: var(--type-meta);
   margin: 42px 0 14px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
@@ -41,6 +43,7 @@
 .books-by-year li {
   margin-bottom: 8px;
   color: var(--ink);
+  font-size: var(--type-body);
 }
 
 .books-by-year li[data-book-meta]:hover::after,
