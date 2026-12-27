@@ -29,6 +29,85 @@ export function sortReadingListEntries(entries = []) {
   ));
 }
 
+export function getBookSlug(book) {
+  if (typeof book === 'string') {
+    return book.trim();
+  }
+
+  const explicitSlug = String(book?.slug || '').trim();
+  if (explicitSlug) {
+    return explicitSlug;
+  }
+
+  const derivedSlug = slugifyReadingListValue(book?.title);
+  if (derivedSlug) {
+    return derivedSlug;
+  }
+
+  const id = book?.id;
+  return id === undefined || id === null || id === '' ? 'book' : `book-${id}`;
+}
+
+/** Row anchors deliberately use a prefix distinct from legacy `#book-<slug>` review links. */
+export function getBookAnchorId(book) {
+  return `reading-${getBookSlug(book)}`;
+}
+
+export function getBookReviewPath(book) {
+  return `/books/${encodeURIComponent(getBookSlug(book))}`;
+}
+
+export function getLegacyBookSlugFromHash(hash) {
+  const rawHash = String(hash || '');
+
+  if (!rawHash.startsWith('#book-')) {
+    return null;
+  }
+
+  const rawSlug = rawHash.slice('#book-'.length);
+  if (!rawSlug) {
+    return null;
+  }
+
+  try {
+    return decodeURIComponent(rawSlug) || null;
+  } catch (error) {
+    return null;
+  }
+}
+
+/**
+ * One sorted, normalized list shared by the /books list, its year index and
+ * review pages. Each entry gets a unique slug/anchor without changing its
+ * visible title, author or reading-list order.
+ */
+export function normalizeReadingList(entries = []) {
+  const source = Array.isArray(entries)
+    ? entries.filter((book) => book && typeof book === 'object')
+    : [];
+  const usedSlugs = new Set();
+
+  return sortReadingListEntries(source).map((book, index) => {
+    const baseSlug = getBookSlug(book) || `book-${index + 1}`;
+    let slug = baseSlug;
+    let suffix = 2;
+
+    while (usedSlugs.has(slug)) {
+      slug = `${baseSlug}-${suffix}`;
+      suffix += 1;
+    }
+
+    usedSlugs.add(slug);
+
+    return {
+      ...book,
+      year: normalizeBookYear(book.year),
+      slug,
+      anchorId: getBookAnchorId({ slug }),
+    };
+  });
+}
+
 export function groupBooksByYear(entries = []) {
   const groupedBooks = new Map();
 
@@ -70,4 +149,29 @@ export function getBookScore(book) {
 
   const numericScore = Number(rawScore);
   return Number.isFinite(numericScore) ? numericScore : null;
+}
+
+export function formatBookFinishedDate(value) {
+  const dateMatch = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+  if (!dateMatch) {
+    return null;
+  }
+
+  return `${dateMatch[3]}/${dateMatch[2]}/${dateMatch[1]}`;
+}
+
+export function formatBookScore(value) {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+
+  const numericScore = Number(value);
+
+  if (!Number.isFinite(numericScore)) {
+    return null;
+  }
+
+  const normalizedScore = numericScore % 1 === 0 ? `${numericScore.toFixed(0)}` : `${numericScore.toFixed(1)}`;
+  return `${normalizedScore}/5`;
 }
