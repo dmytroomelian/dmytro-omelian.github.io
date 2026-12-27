@@ -6,12 +6,8 @@
   font-size: var(--type-body);
 }
 
-.experience-container > h1:first-child {
-  margin-top: 0;
-}
-
 .experience-container h1 {
-  margin: 0 0 36px;
+  margin: 0 0 24px;
   font-size: var(--type-page-title);
   line-height: var(--type-page-title-leading);
   letter-spacing: var(--type-page-title-tracking);
@@ -19,62 +15,63 @@
 }
 
 .experience-container h2 {
-  margin: 48px 0 20px;
-  font-size: 22px;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  font-weight: 560;
+  margin: 32px 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
-.experience-box {
-  padding: 28px 0 34px;
+.experience-entry {
+  padding: 15px 0 16px;
   border-top: 1px solid var(--line);
 }
 
-.experience-box h3 {
-  margin: 0 0 4px;
-  font-size: 22px;
-  letter-spacing: -0.02em;
+.experience-entry-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 16px;
 }
 
-.experience-box h4 {
+.experience-entry h3 {
   margin: 0;
-  color: var(--muted);
-  font-size: var(--type-body);
-  font-weight: 500;
+  font-size: var(--type-card-title);
+  font-weight: 600;
+  line-height: 1.45;
 }
 
-.experience-box > p {
-  margin: 8px 0 0;
+.experience-dates {
+  color: var(--muted);
+  font-size: var(--type-meta-small);
+  white-space: nowrap;
+}
+
+.experience-organization {
+  margin: 2px 0 0;
   color: var(--muted);
   font-size: var(--type-meta);
+  line-height: 1.5;
 }
 
-.descriptions-box {
-  margin: 18px 0 0;
-  padding-left: 20px;
+.experience-details {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
   color: #34342f;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-.tags-box {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 10px;
+.experience-details li + li {
+  margin-top: 3px;
 }
 
-.tag {
-  background-color: white;
-  color: black;
-  border-radius: 5px;
-  padding: 5px 10px;
-  font-size: 0.9em;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-  cursor: pointer;
-}
-
-.margin-top {
-  margin-top: 48px !important;
+.experience-education {
+  margin: 0;
+  color: #34342f;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 @media (max-width: 640px) {

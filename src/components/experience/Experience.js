@@ -1,6 +1,23 @@
 import React from 'react';
 import './Experience.css';
 
+function ExperienceEntry({ entry }) {
+    return (
+        <article className="experience-entry">
+            <div className="experience-entry-heading">
+                <h3>{entry.title}</h3>
+                <span className="experience-dates">{entry.dates}</span>
+            </div>
+            <p className="experience-organization">
+                {entry.company}{entry.city ? ` · ${entry.city}` : ''}
+            </p>
+            <ul className="experience-details">
+                {entry.descriptions.map((point) => <li key={point}>{point}</li>)}
+            </ul>
+        </article>
+    );
+}
+
 function Experience() {
     const experiences = [
         {
@@ -190,40 +207,15 @@ function Experience() {
     return (
         <div className='experience-container'>
             <h1>Experience</h1>
-            {experiences.map((exp, index) => (
-                <div className='experience-box' key={index}>
-                    <h3>{exp.title}</h3>
-                    <h4>{exp.company} {exp.city ? `- ${exp.city}` : ''}</h4>
-                    <p>{exp.dates}</p>
-                    <ul className='descriptions-box'>
-                        {exp.descriptions.map((point, index) => (
-                            <li key={index}>{point}</li>
-                        ))}
-                    </ul>
-                    {exp.tags && (
-                        <ul className='tags-box'>
-                            {exp.tags.map((tag, index) => (
-                                <li key={index}>{tag}</li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-            ))}
+            <div className="experience-entries">
+                {experiences.map((entry) => <ExperienceEntry entry={entry} key={`${entry.company}-${entry.title}`} />)}
+            </div>
             <h2>Education</h2>
-            <p>2020–2024 · Kyiv Polytechnic Institute · Software Engineering</p>
-            <h2 className='margin-top'>Courses & Internships</h2>
-            {internships.map((exp, index) => (
-                <div className='experience-box' key={index}>
-                    <h3>{exp.title}</h3>
-                    <h4>{exp.company} {exp.city ? `- ${exp.city}` : ''}</h4>
-                    <p>{exp.dates}</p>
-                    <ul className='descriptions-box'>
-                        {exp.descriptions.map((point, index) => (
-                            <li key={index}>{point}</li>
-                        ))}
-                    </ul>
-                </div>
-            ))}
+            <p className="experience-education">2020–2024 · Kyiv Polytechnic Institute · Software Engineering</p>
+            <h2>Courses & Internships</h2>
+            <div className="experience-entries">
+                {internships.map((entry) => <ExperienceEntry entry={entry} key={`${entry.company}-${entry.title}`} />)}
+            </div>
         </div>
     );
 }
