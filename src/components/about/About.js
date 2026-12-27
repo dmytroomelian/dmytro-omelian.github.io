@@ -130,10 +130,10 @@ function About() {
                 <h1><span aria-hidden="true">👋</span> hi, i&apos;m <strong>Dima</strong></h1>
                 <figure className="about-quote">
                     <blockquote className="about-quote-text">
-                        are you afraid? no, curious
+                        “Are you afraid?”<br />“I’m curious… What comes next”
                     </blockquote>
                     <figcaption className="about-quote-source">
-                        — The Curious Case of Benjamin Button
+                        — The Curious Case of Benjamin Button · <Link to="/blog/are-you-afraid">read the essay</Link>
                     </figcaption>
                 </figure>
                 <p className="about-intro">

@@ -50,6 +50,13 @@
   color: var(--muted);
 }
 
+.about-quote-source a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--line-strong);
+}
+
 .about-intro a,
 .about-links a {
   color: inherit;
