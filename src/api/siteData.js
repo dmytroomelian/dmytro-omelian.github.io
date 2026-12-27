@@ -61,29 +61,6 @@ export async function getPublicReadingList() {
   return payload.books;
 }
 
-export async function getCommentCounts(postSlugs = []) {
-  const normalizedPostSlugs = Array.isArray(postSlugs)
-    ? postSlugs.map((postSlug) => String(postSlug || '').trim()).filter(Boolean)
-    : [];
-  const search = normalizedPostSlugs.length > 0
-    ? `?slugs=${encodeURIComponent(normalizedPostSlugs.join(','))}`
-    : '';
-  const payload = await requestJson(`/api/comments/counts${search}`);
-  return payload.counts || {};
-}
-
-export async function getPublicComments(postSlug) {
-  const payload = await requestJson(`/api/comments/${encodeURIComponent(postSlug)}`);
-  return payload.comments || [];
-}
-
-export async function createPublicComment(postSlug, comment) {
-  return requestJson(`/api/comments/${encodeURIComponent(postSlug)}`, {
-    method: 'POST',
-    body: JSON.stringify(comment),
-  });
-}
-
 export async function getAdminQuestions(adminKey) {
   const payload = await requestJson('/api/admin/questions', {
     headers: createAdminHeaders(adminKey),

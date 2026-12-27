@@ -8,13 +8,6 @@ import Posts, {
   groupPostsByYear,
   publishedPosts,
 } from './Posts';
-import { getCommentCounts, getPublicComments } from '../../api/siteData';
-
-jest.mock('../../api/siteData', () => ({
-  getCommentCounts: jest.fn(),
-  getPublicComments: jest.fn(),
-  createPublicComment: jest.fn(),
-}));
 
 jest.mock('../forms/NewsletterSignup', () => () => null);
 
@@ -22,8 +15,6 @@ const routerFuture = { v7_startTransition: true, v7_relativeSplatPath: true };
 
 beforeEach(() => {
   jest.clearAllMocks();
-  getCommentCounts.mockResolvedValue({});
-  getPublicComments.mockResolvedValue([]);
   global.fetch = jest.fn();
 });
 
@@ -32,17 +23,12 @@ afterEach(() => {
 });
 
 describe('writing index', () => {
-  test('hides unlisted entries, promotes the renamed birthday post, and keeps article links', async () => {
-    getCommentCounts.mockResolvedValue({ 'im-23-today': 2 });
-
+  test('hides unlisted entries, promotes the renamed birthday post, and keeps article links', () => {
     render(
       <MemoryRouter future={routerFuture}>
         <Posts />
       </MemoryRouter>,
     );
-
-    await waitFor(() => expect(getCommentCounts).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('2 comments')).toBeInTheDocument();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Blog' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'Writing' })).not.toBeInTheDocument();
@@ -63,11 +49,7 @@ describe('writing index', () => {
       .every((link) => link.getAttribute('href') === '/blog/how-to-keep-writing'
         || link.getAttribute('href') === '#post-how-to-keep-writing')).toBe(true);
 
-    const requestedSlugs = getCommentCounts.mock.calls[0][0];
-    expect(requestedSlugs).toContain('im-23-today');
-    expect(requestedSlugs).not.toContain('1984-book-note');
-    expect(requestedSlugs).not.toContain('do-it-monthly-well-or-just-from-time-to-time');
-    expect(requestedSlugs).not.toContain('trying-to-experiment-with-different-concepts-of-writing');
+    expect(screen.queryByText(/comments?/i)).not.toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
@@ -102,7 +84,6 @@ describe('writing index', () => {
     fireEvent.click(olderSummary);
     await waitFor(() => expect(olderSummary.closest('details')).toHaveAttribute('open'));
 
-    await waitFor(() => expect(getCommentCounts).toHaveBeenCalledTimes(1));
   });
 
   test('scrolls to the matching article card from the index without changing the route', async () => {
@@ -127,7 +108,6 @@ describe('writing index', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Blog' })).toBeInTheDocument();
     expect(screen.queryByText('Navigated away')).not.toBeInTheDocument();
 
-    await waitFor(() => expect(getCommentCounts).toHaveBeenCalledTimes(1));
   });
 
   test('collapses the index disclosure on narrow screens', async () => {
@@ -152,7 +132,6 @@ describe('writing index', () => {
         .toBeInTheDocument();
       fireEvent.click(screen.getByText('Index'));
       await waitFor(() => expect(disclosure).toHaveAttribute('open'));
-      await waitFor(() => expect(getCommentCounts).toHaveBeenCalledTimes(1));
     } finally {
       if (originalMatchMedia) {
         window.matchMedia = originalMatchMedia;
@@ -198,7 +177,7 @@ describe('published post selection', () => {
 });
 
 describe('post detail', () => {
-  test('renders the renamed post without view tracking and keeps comments working', async () => {
+  test('renders a local post with a contact link and no comment form', () => {
     render(
       <MemoryRouter future={routerFuture} initialEntries={['/blog/im-23-today']}>
         <Routes>
@@ -211,13 +190,12 @@ describe('post detail', () => {
     expect(screen.getByText("i'm 23 today.")).toBeInTheDocument();
     expect(screen.queryByText(/\bviews?\b/i)).not.toBeInTheDocument();
 
-    expect(await screen.findByRole('heading', { name: '0 comments' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
-    expect(getPublicComments).toHaveBeenCalledWith('im-23-today');
+    expect(screen.getByRole('link', { name: 'Send me a note' })).toHaveAttribute('href', '/contact');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  test('keeps the direct route for an unlisted essay', async () => {
+  test('keeps the direct route for an unlisted essay', () => {
     render(
       <MemoryRouter future={routerFuture} initialEntries={['/blog/1984-book-note']}>
         <Routes>
@@ -228,8 +206,7 @@ describe('post detail', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: /1984/ })).toBeInTheDocument();
     expect(screen.getByText('Мій перший роман-антиутопія і приємне знайомство з жанром.')).toBeInTheDocument();
-    await waitFor(() => expect(getPublicComments).toHaveBeenCalledWith('1984-book-note'));
-    await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Send me a note' })).toHaveAttribute('href', '/contact');
   });
 
   test('loads an imported article as markdown and links to its Substack source at the top', async () => {
@@ -256,7 +233,9 @@ describe('post detail', () => {
     expect(sourceLink.compareDocumentPosition(screen.getByText(/First paragraph/)) & Node.DOCUMENT_POSITION_FOLLOWING)
       .toBeTruthy();
     expect(document.title).toBe('How to Keep Writing Online: Lessons From 2 Years of Daily Posts');
-    await waitFor(() => expect(getPublicComments).toHaveBeenCalledWith('how-to-keep-writing'));
+    expect(screen.getByRole('link', { name: 'Leave a comment on Substack' }))
+      .toHaveAttribute('href', 'https://www.learnedanyway.com/p/how-to-keep-writing');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   test('shows an error when an article cannot be loaded', async () => {

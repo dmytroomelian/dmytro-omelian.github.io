@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getCommentCounts } from '../../api/siteData';
-import PostComments, { DiscussionIcon, formatDiscussionLabel } from './PostComments';
 import NewsletterSignup from '../forms/NewsletterSignup';
 import { Button } from '../ui/Button';
 import articles from '../../data/articles.json';
@@ -377,31 +375,15 @@ function getPostAuthor(post) {
     return post.author || DEFAULT_AUTHOR;
 }
 
-function PostMeta({ date, commentCount, discussionHref, selected = false }) {
+function PostMeta({ date, selected = false }) {
     return (
         <div className={`post-meta${selected ? ' post-meta-selected' : ''}`}>
             <span className="post-meta-date">{date}</span>
-            {typeof commentCount === 'number' && (
-                <>
-                    <span className="post-meta-separator" aria-hidden="true">•</span>
-                    {discussionHref ? (
-                        <a className="post-discussion-link" href={discussionHref}>
-                            <DiscussionIcon className="post-discussion-icon" />
-                            <span>{formatDiscussionLabel(commentCount)}</span>
-                        </a>
-                    ) : (
-                        <span className="post-discussion-link post-discussion-link-static">
-                            <DiscussionIcon className="post-discussion-icon" />
-                            <span>{formatDiscussionLabel(commentCount)}</span>
-                        </span>
-                    )}
-                </>
-            )}
         </div>
     );
 }
 
-function PostListItem({ post, anchorId, commentCountsBySlug }) {
+function PostListItem({ post, anchorId }) {
     const itemId = anchorId || getPostAnchorId(post);
     const isExternalPost = Boolean(post.externalUrl);
     const className = `post-item${post.image ? ' post-item-with-image' : ''}${isExternalPost ? ' post-item-external' : ''}`;
@@ -423,10 +405,7 @@ function PostListItem({ post, anchorId, commentCountsBySlug }) {
                     </>
                 ) : (
                     <>
-                        <PostMeta
-                            date={formatPostMonthYear(post.date)}
-                            commentCount={commentCountsBySlug[post.slug]}
-                        />
+                        <PostMeta date={formatPostMonthYear(post.date)} />
                         <p className="post-preview">{post.preview}</p>
                     </>
                 )}
@@ -583,33 +562,11 @@ function ArticleBody({ slug }) {
 
 function Posts() {
     const writingRef = useRef(null);
-    const [commentCountsBySlug, setCommentCountsBySlug] = useState({});
     const isNarrowIndex = useNarrowViewport('(max-width: 900px)');
     const [isNarrowIndexOpen, setIsNarrowIndexOpen] = useState(false);
     const yearGroups = groupPostsByYear(publishedPosts);
     const latestYear = yearGroups[0]?.year;
     const [openYears, setOpenYears] = useState(() => new Set(latestYear ? [latestYear] : []));
-
-    useEffect(() => {
-        let isActive = true;
-        const localPostSlugs = publishedPosts
-            .filter((post) => !post.externalUrl && !post.substackUrl)
-            .map((post) => post.slug);
-
-        getCommentCounts(localPostSlugs)
-            .then(nextCounts => {
-                if (isActive) {
-                    setCommentCountsBySlug(nextCounts);
-                }
-            })
-            .catch(() => {
-                // Keep the blog index usable if the comments endpoint is unavailable.
-            });
-
-        return () => {
-            isActive = false;
-        };
-    }, []);
 
     const handleIndexLinkClick = (event, anchorId) => {
         const target = document.getElementById(anchorId);
@@ -697,7 +654,6 @@ function Posts() {
                                 key={getPostIdentity(post)}
                                 post={post}
                                 anchorId={anchorId}
-                                commentCountsBySlug={commentCountsBySlug}
                             />
                         );
                     })}
@@ -711,7 +667,6 @@ export function PostDetail() {
     const writingRef = useRef(null);
     const { slug } = useParams();
     const item = posts.find(entry => entry.slug === slug);
-    const [commentCount, setCommentCount] = useState();
     const [showEnglish, setShowEnglish] = useState(false);
     const hasEnglish = Boolean(item?.englishContent?.length);
     const contentToRender = item?.content
@@ -776,12 +731,7 @@ export function PostDetail() {
                 <Button as={Link} to="/blog" className="go-back" variant="text">Go back to blog</Button>
                 <h1>{item.title}</h1>
                 <p className="post-author">{getPostAuthor(item)}</p>
-                <PostMeta
-                    date={item.date}
-                    commentCount={commentCount}
-                    discussionHref="#discussion"
-                    selected
-                />
+                <PostMeta date={item.date} selected />
                 {item.substackUrl && (
                     <p className="post-source">
                         Originally published on{' '}
@@ -810,11 +760,17 @@ export function PostDetail() {
                         ? contentToRender.map(renderContentBlock)
                         : <ArticleBody key={slug} slug={slug} />}
                 </div>
-                <PostComments
-                    postSlug={item.slug}
-                    postTitle={item.title}
-                    onCountChange={setCommentCount}
-                />
+                <p className="post-discussion-cta" id="discussion">
+                    Want to respond?{' '}
+                    {item.substackUrl ? (
+                        <a href={item.substackUrl} target="_blank" rel="noopener noreferrer">
+                            Leave a comment on Substack
+                        </a>
+                    ) : (
+                        <Link to="/contact">Send me a note</Link>
+                    )}
+                    .
+                </p>
             </div>
         </div>
     );

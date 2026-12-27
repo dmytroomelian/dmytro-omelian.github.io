@@ -1,7 +1,6 @@
 require('./loadEnv');
 
 const {
-  createBlogComment,
   createBookshelfEntry,
   createHttpError,
   createQuestion,
@@ -34,7 +33,6 @@ const {
 const { suggestBookTags } = require('./groq');
 const { handleMcpRequest } = require('./mcp-handler');
 const { getStaticSiteContent } = require('./site-content');
-const { sendCommentNotification } = require('./resend');
 
 let writeQueue = Promise.resolve();
 
@@ -367,26 +365,8 @@ async function routeApiRequest({ method, requestUrl, headers, readJsonBody }) {
     }
 
     if (normalizedMethod === 'POST') {
-      const payload = await readJsonBody();
-      const comment = await queueWrite(() => createBlogComment(postSlug, payload));
-
-      await sendCommentNotification({
-        comment,
-        postTitle: payload.postTitle,
-        siteOrigin: requestUrl.origin,
-      }).catch((error) => {
-        console.error(`[api] Failed to send comment notification: ${error.message}`);
-      });
-
-      return createJsonPayload(201, {
-        comment: {
-          id: comment.id,
-          postSlug: comment.postSlug,
-          authorName: comment.authorName,
-          displayName: comment.displayName,
-          body: comment.body,
-          createdAt: comment.createdAt,
-        },
+      return createJsonPayload(410, {
+        error: 'Comments are closed here. Please comment on Substack.',
       });
     }
   }

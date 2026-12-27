@@ -133,30 +133,6 @@
   color: inherit;
 }
 
-.post-meta-separator {
-  color: #a0a0a0;
-}
-
-.post-discussion-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.post-discussion-link-static {
-  cursor: default;
-}
-
-.post-discussion-link:hover {
-  color: #0f766e;
-}
-
-.post-discussion-icon {
-  flex-shrink: 0;
-}
-
 .post-author {
   margin: 0 0 8px 0;
   font-size: var(--type-meta-small);
@@ -359,6 +335,19 @@
   margin: 32px 0;
   font-size: var(--type-meta);
   color: #666;
+}
+
+.selected-item .post-discussion-cta {
+  margin: 36px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: var(--type-meta);
+  color: var(--muted);
+}
+
+.post-discussion-cta a {
+  color: var(--accent);
+  text-underline-offset: 3px;
 }
 
 .post-body {
