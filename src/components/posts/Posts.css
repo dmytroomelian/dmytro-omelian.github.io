@@ -102,7 +102,7 @@
 .post-item h3 {
   margin: 0 0 8px 0;
   font-size: var(--type-card-title);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .post-item:hover h3 {
@@ -115,8 +115,8 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 8px 0;
-  font-size: var(--type-meta);
-  color: #666;
+  font-size: var(--type-meta-small);
+  color: var(--muted);
 }
 
 .post-item-external .post-meta {
@@ -219,9 +219,9 @@
 
 .post-preview {
   margin: 0;
-  font-size: var(--type-body);
-  line-height: var(--type-body-leading);
-  color: #333;
+  font-size: var(--type-meta);
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 .post-external-cta {
