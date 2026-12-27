@@ -613,6 +613,12 @@ export function PostDetail() {
                     discussionHref="#discussion"
                     selected
                 />
+                {item.substackUrl && (
+                    <p className="post-source">
+                        Originally published on{' '}
+                        <a href={item.substackUrl} target="_blank" rel="noopener noreferrer">Substack</a>.
+                    </p>
+                )}
                 {backlinks.length > 0 && (
                     <div className="post-backlinks">
                         {backlinks.map(renderBacklink)}
@@ -635,12 +641,6 @@ export function PostDetail() {
                         ? contentToRender.map(renderContentBlock)
                         : <ArticleBody key={slug} slug={slug} />}
                 </div>
-                {item.substackUrl && (
-                    <p className="post-source">
-                        Originally published on{' '}
-                        <a href={item.substackUrl} target="_blank" rel="noopener noreferrer">Learned Anyway</a>.
-                    </p>
-                )}
                 <PostComments
                     postSlug={item.slug}
                     postTitle={item.title}

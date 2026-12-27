@@ -94,7 +94,7 @@ describe('post detail', () => {
     await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
   });
 
-  test('loads an imported article as markdown and credits Learned Anyway', async () => {
+  test('loads an imported article as markdown and links to its Substack source at the top', async () => {
     global.fetch.mockResolvedValue({
       ok: true,
       text: async () => 'First paragraph.[^1]\n\n![A leaf](/images/leaf.webp)\nThe caption\n\n[^1]: A note.\n',
@@ -112,8 +112,11 @@ describe('post detail', () => {
     expect(global.fetch).toHaveBeenCalledWith('/blog/how-to-keep-writing.md');
     expect(screen.getByRole('img', { name: 'A leaf' })).toHaveAttribute('src', '/images/leaf.webp');
     expect(screen.getByText('The caption').tagName).toBe('FIGCAPTION');
-    expect(screen.getByRole('link', { name: 'Learned Anyway' }))
-      .toHaveAttribute('href', 'https://www.learnedanyway.com/p/how-to-keep-writing');
+    const sourceLink = screen.getByRole('link', { name: 'Substack' });
+    expect(sourceLink).toHaveAttribute('href', 'https://www.learnedanyway.com/p/how-to-keep-writing');
+    expect(sourceLink.closest('.post-source')).toHaveTextContent('Originally published on Substack.');
+    expect(sourceLink.compareDocumentPosition(screen.getByText(/First paragraph/)) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .toBeTruthy();
     expect(document.title).toBe('How to Keep Writing Online: Lessons From 2 Years of Daily Posts');
     await waitFor(() => expect(getPublicComments).toHaveBeenCalledWith('how-to-keep-writing'));
   });
