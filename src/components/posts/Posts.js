@@ -279,6 +279,9 @@ const DEFAULT_AUTHOR = 'Dima Omelian';
 
 export const posts = [...articles, ...localPosts];
 
+export const formatPostMonthYear = (date) =>
+    date.replace(/^([A-Za-z]{3})[A-Za-z]* \d{1,2}, (\d{4})$/, '$1 $2');
+
 function getPostAuthor(post) {
     return post.author || DEFAULT_AUTHOR;
 }
@@ -322,14 +325,14 @@ function PostListItem({ post, commentCountsBySlug }) {
                 {isExternalPost ? (
                     <>
                         <div className="post-meta">
-                            <span className="post-meta-date">{post.date}</span>
+                            <span className="post-meta-date">{formatPostMonthYear(post.date)}</span>
                         </div>
                         <p className="post-preview">{post.preview}</p>
                     </>
                 ) : (
                     <>
                         <PostMeta
-                            date={post.date}
+                            date={formatPostMonthYear(post.date)}
                             commentCount={commentCountsBySlug[post.slug]}
                         />
                         <p className="post-preview">{post.preview}</p>

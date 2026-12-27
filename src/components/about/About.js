@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import './About.css';
 import News from '../news/News';
 import { Button } from '../ui/Button';
-import { posts } from '../posts/Posts';
+import { formatPostMonthYear, posts } from '../posts/Posts';
 import LatestPostPopup from '../posts/LatestPostPopup';
 
 const projects = [
@@ -205,7 +205,7 @@ function About() {
                                 <span className="about-list-line">
                                     <span className="about-list-title">{post.title}</span>
                                     <span className="about-list-dots" aria-hidden="true" />
-                                    <span className="about-list-year">{post.date.replace(/^[A-Za-z]+ \d{1,2}, /, '')}</span>
+                                    <span className="about-list-year">{formatPostMonthYear(post.date)}</span>
                                 </span>
                                 <span className="about-list-description">{post.preview}</span>
                             </Link>
