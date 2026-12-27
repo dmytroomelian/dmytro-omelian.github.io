@@ -124,9 +124,9 @@ export function getIndexPage(posts) {
 
   return {
     url: `${SITE_ORIGIN}/blog`,
-    title: 'Writing | Dima Omelian',
+    title: 'Blog | Dima Omelian',
     description: 'Essays by Dima Omelian on building products, writing online, reading, and figuring things out. Also published in the Learned Anyway newsletter.',
-    body: wrapBody(`<div class="writing-header"><h1>Writing</h1></div><div class="items-list">${items.join('')}</div>`),
+    body: wrapBody(`<div class="writing-header"><h1>Blog</h1></div><div class="items-list">${items.join('')}</div>`),
   };
 }
 

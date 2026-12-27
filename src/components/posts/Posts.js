@@ -282,6 +282,97 @@ export const posts = [...articles, ...localPosts];
 export const formatPostMonthYear = (date) =>
     date.replace(/^([A-Za-z]{3})[A-Za-z]* \d{1,2}, (\d{4})$/, '$1 $2');
 
+const getPostIdentity = (post) => post.externalUrl || post.slug;
+
+export function getPostAnchorId(post) {
+    const source = (typeof post?.slug === 'string' && post.slug.trim())
+        || String(post?.externalUrl || post?.id || post?.title || 'post');
+    const normalized = source
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+    return `post-${normalized || 'item'}`;
+}
+
+export function getPublishedPosts(sourcePosts = posts) {
+    const seen = new Set();
+
+    return sourcePosts
+        .filter((post) => post && !post.unlisted)
+        .slice()
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .filter((post) => {
+            const key = getPostIdentity(post);
+            if (seen.has(key)) {
+                return false;
+            }
+            seen.add(key);
+            return true;
+        });
+}
+
+export const publishedPosts = getPublishedPosts();
+
+function getPostYear(post) {
+    const year = new Date(post.date).getFullYear();
+    if (!Number.isNaN(year)) {
+        return String(year);
+    }
+
+    const match = String(post.date || '').match(/\b(\d{4})\b/);
+    return match ? match[1] : 'Undated';
+}
+
+export function groupPostsByYear(postList) {
+    return postList.reduce((groups, post) => {
+        const year = getPostYear(post);
+        const lastGroup = groups[groups.length - 1];
+
+        if (lastGroup && lastGroup.year === year) {
+            lastGroup.posts.push(post);
+        } else {
+            groups.push({ year, posts: [post] });
+        }
+
+        return groups;
+    }, []);
+}
+
+function useNarrowViewport(query) {
+    const getMatches = () => (
+        typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia(query).matches
+    );
+    const [matches, setMatches] = useState(getMatches);
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+            return undefined;
+        }
+
+        const mediaQuery = window.matchMedia(query);
+        const update = () => setMatches(mediaQuery.matches);
+        update();
+
+        if (typeof mediaQuery.addEventListener === 'function') {
+            mediaQuery.addEventListener('change', update);
+            return () => mediaQuery.removeEventListener('change', update);
+        }
+
+        if (typeof mediaQuery.addListener === 'function') {
+            mediaQuery.addListener(update);
+            return () => mediaQuery.removeListener(update);
+        }
+
+        return undefined;
+    }, [query]);
+
+    return matches;
+}
+
 function getPostAuthor(post) {
     return post.author || DEFAULT_AUTHOR;
 }
@@ -310,7 +401,8 @@ function PostMeta({ date, commentCount, discussionHref, selected = false }) {
     );
 }
 
-function PostListItem({ post, commentCountsBySlug }) {
+function PostListItem({ post, anchorId, commentCountsBySlug }) {
+    const itemId = anchorId || getPostAnchorId(post);
     const isExternalPost = Boolean(post.externalUrl);
     const className = `post-item${post.image ? ' post-item-with-image' : ''}${isExternalPost ? ' post-item-external' : ''}`;
     const content = (
@@ -346,6 +438,7 @@ function PostListItem({ post, commentCountsBySlug }) {
         return (
             <a
                 key={post.id}
+                id={itemId}
                 href={post.externalUrl}
                 className={className}
                 target="_blank"
@@ -357,7 +450,7 @@ function PostListItem({ post, commentCountsBySlug }) {
     }
 
     return (
-        <Link key={post.id} to={`/blog/${post.slug}`} className={className}>
+        <Link key={post.id} id={itemId} to={`/blog/${post.slug}`} className={className}>
             {content}
         </Link>
     );
@@ -491,11 +584,16 @@ function ArticleBody({ slug }) {
 function Posts() {
     const writingRef = useRef(null);
     const [commentCountsBySlug, setCommentCountsBySlug] = useState({});
+    const isNarrowIndex = useNarrowViewport('(max-width: 900px)');
+    const [isNarrowIndexOpen, setIsNarrowIndexOpen] = useState(false);
+    const yearGroups = groupPostsByYear(publishedPosts);
+    const latestYear = yearGroups[0]?.year;
+    const [openYears, setOpenYears] = useState(() => new Set(latestYear ? [latestYear] : []));
 
     useEffect(() => {
         let isActive = true;
-        const localPostSlugs = posts
-            .filter((post) => !post.unlisted && !post.externalUrl && !post.substackUrl)
+        const localPostSlugs = publishedPosts
+            .filter((post) => !post.externalUrl && !post.substackUrl)
             .map((post) => post.slug);
 
         getCommentCounts(localPostSlugs)
@@ -513,29 +611,97 @@ function Posts() {
         };
     }, []);
 
+    const handleIndexLinkClick = (event, anchorId) => {
+        const target = document.getElementById(anchorId);
+        if (!target) {
+            return;
+        }
+
+        event.preventDefault();
+        if (typeof target.scrollIntoView === 'function') {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    };
+
+    const handleYearToggle = (year, isOpen) => {
+        setOpenYears((current) => {
+            if (current.has(year) === isOpen) {
+                return current;
+            }
+
+            const next = new Set(current);
+            if (isOpen) {
+                next.add(year);
+            } else {
+                next.delete(year);
+            }
+            return next;
+        });
+    };
+
     return (
-        <div className='posts-container'>
+        <div className='posts-container blog-index-page'>
             <div className="writing-header">
-                <h1>Writing</h1>
+                <h1>Blog</h1>
                 <NewsletterSignup contentRef={writingRef} />
             </div>
 
-            <div className="items-list" ref={writingRef}>
-                {posts
-                    .slice()
-                    .filter((post) => !post.unlisted)
-                    .sort((a, b) => new Date(b.date) - new Date(a.date))
-                    .filter((post, index, items) => {
-                        const key = post.externalUrl || post.slug;
-                        return items.findIndex((item) => (item.externalUrl || item.slug) === key) === index;
-                    })
-                    .map(post => (
-                        <PostListItem
-                            key={post.id}
-                            post={post}
-                            commentCountsBySlug={commentCountsBySlug}
-                        />
-                    ))}
+            <div className="blog-layout">
+                <details
+                    className="blog-index-disclosure"
+                    open={!isNarrowIndex || isNarrowIndexOpen}
+                    onToggle={(event) => {
+                        if (isNarrowIndex) {
+                            setIsNarrowIndexOpen(event.currentTarget.open);
+                        }
+                    }}
+                >
+                    <summary className="blog-index-summary">Index</summary>
+                    <nav className="blog-index" aria-label="Blog index">
+                        {yearGroups.map(({ year, posts: yearPosts }) => (
+                            <details
+                                key={year}
+                                className="blog-index-year"
+                                open={openYears.has(year)}
+                                onToggle={(event) => handleYearToggle(year, event.currentTarget.open)}
+                            >
+                                <summary className="blog-index-year-summary">
+                                    <span>{year}</span>
+                                </summary>
+                                <ul className="blog-index-list">
+                                    {yearPosts.map((post) => {
+                                        const anchorId = getPostAnchorId(post);
+                                        return (
+                                            <li key={getPostIdentity(post)}>
+                                                <a
+                                                    className="blog-index-link"
+                                                    href={`#${anchorId}`}
+                                                    onClick={(event) => handleIndexLinkClick(event, anchorId)}
+                                                >
+                                                    {post.title}
+                                                </a>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </details>
+                        ))}
+                    </nav>
+                </details>
+
+                <div className="items-list" ref={writingRef}>
+                    {publishedPosts.map((post) => {
+                        const anchorId = getPostAnchorId(post);
+                        return (
+                            <PostListItem
+                                key={getPostIdentity(post)}
+                                post={post}
+                                anchorId={anchorId}
+                                commentCountsBySlug={commentCountsBySlug}
+                            />
+                        );
+                    })}
+                </div>
             </div>
         </div>
     );
