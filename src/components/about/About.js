@@ -151,7 +151,7 @@ function About() {
                 <nav className="about-nav" aria-label="Homepage sections">
                     <a href="#projects">projects</a>
                     <a href="#experience">experience</a>
-                    <Link to="/blog">writing</Link>
+                    <Link to="/blog">blog</Link>
                     <Link to="/books">books</Link>
                     <a href="#now">now</a>
                 </nav>
