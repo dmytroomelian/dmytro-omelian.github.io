@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { aiSdrUrl, founderProducts } from '../../data/experience';
 import './About.css';
 import News from '../news/News';
 import { Button } from '../ui/Button';
@@ -52,27 +53,37 @@ const projects = [
 
 const work = [
     {
-        company: 'AiSDR',
+        title: 'Founder',
+        years: '2026–Present',
+        description: founderProducts.map((product, index) => (
+            <React.Fragment key={product.url}>
+                {index > 0 && ', '}
+                <a href={product.url} target="_blank" rel="noopener noreferrer">{product.name}</a>
+            </React.Fragment>
+        )),
+    },
+    {
+        title: 'AiSDR',
         role: 'Software Engineer',
         years: '2023–2026',
-        url: 'https://aisdr.com',
+        url: aiSdrUrl,
         description: 'Built an AI sales platform at a YC-backed startup.',
     },
     {
-        company: 'Ideas Center UCU',
+        title: 'Ideas Center UCU',
         role: 'Project Manager',
         years: '2024–2025',
         url: 'https://ideascenter.ucu.edu.ua/',
         description: 'Ran IdeasLab batches, mentored student startups, and built the center website.',
     },
     {
-        company: 'Harmix',
+        title: 'Harmix',
         role: 'Machine Learning Engineer',
         years: '2023',
         description: 'Worked on music analysis and audio processing.',
     },
     {
-        company: 'Micro Focus',
+        title: 'Micro Focus',
         role: 'Junior Software Engineer',
         years: '2021–2022',
         description: 'Built backend features for ALM Octane.',
@@ -177,9 +188,9 @@ function About() {
                             const content = (
                                 <>
                                     <span className="about-list-line">
-                                        <span className="about-list-title">{job.company}</span>
+                                        <span className="about-list-title">{job.title}</span>
                                         <span className="about-list-dots" aria-hidden="true" />
-                                        <span className="about-list-meta">{job.role}</span>
+                                        {job.role && <span className="about-list-meta">{job.role}</span>}
                                         <span className="about-list-year">{job.years}</span>
                                     </span>
                                     <span className="about-list-description">{job.description}</span>
@@ -187,8 +198,8 @@ function About() {
                             );
 
                             return job.url
-                                ? <a className="about-list-item" href={job.url} target="_blank" rel="noreferrer" key={job.company}>{content}</a>
-                                : <div className="about-list-item about-list-item-static" key={job.company}>{content}</div>;
+                                ? <a className="about-list-item" href={job.url} target="_blank" rel="noreferrer" key={job.title}>{content}</a>
+                                : <div className="about-list-item about-list-item-static" key={job.title}>{content}</div>;
                         })}
                     </div>
                     <Button as={Link} className="about-more-link" variant="text" to="/experience">full experience</Button>

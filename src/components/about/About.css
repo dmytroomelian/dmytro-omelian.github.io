@@ -58,6 +58,7 @@
 }
 
 .about-intro a,
+.about-list-description a,
 .about-links a {
   color: inherit;
   text-decoration-thickness: 1px;
@@ -81,6 +82,7 @@
 }
 
 .about-links a:hover,
+.about-list-description a:hover,
 .about-intro a:hover {
   color: var(--accent);
 }
@@ -285,6 +287,11 @@
 }
 
 @media (max-width: 420px) {
+  #projects .about-list-line {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
   #experience .about-list-line {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -303,5 +310,9 @@
   #experience .about-list-year {
     grid-column: 2;
     grid-row: 1;
+  }
+
+  #experience .about-list-description {
+    text-wrap: balance;
   }
 }

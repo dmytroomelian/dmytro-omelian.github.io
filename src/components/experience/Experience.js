@@ -1,4 +1,5 @@
 import React from 'react';
+import { aiSdrUrl, founderProducts } from '../../data/experience';
 import './Experience.css';
 
 function ExperienceEntry({ entry }) {
@@ -9,10 +10,19 @@ function ExperienceEntry({ entry }) {
                 <span className="experience-dates">{entry.dates}</span>
             </div>
             <p className="experience-organization">
-                {entry.company}{entry.city ? ` · ${entry.city}` : ''}
+                {entry.url
+                    ? <a href={entry.url} target="_blank" rel="noopener noreferrer">{entry.company}</a>
+                    : entry.company}
+                {entry.company && entry.city && ' · '}
+                {entry.city}
             </p>
             <ul className="experience-details">
-                {entry.descriptions.map((point) => <li key={point}>{point}</li>)}
+                {entry.products ? entry.products.map((product) => (
+                    <li key={product.url}>
+                        <a href={product.url} target="_blank" rel="noopener noreferrer">{product.name}</a>
+                        {' — '}{product.description}
+                    </li>
+                )) : entry.descriptions.map((point) => <li key={point}>{point}</li>)}
             </ul>
         </article>
     );
@@ -22,16 +32,14 @@ function Experience() {
     const experiences = [
         {
             title: "Founder",
-            company: "SaveNest",
             city: "Warsaw, Poland",
             dates: "Oct 2026 - Present",
-            descriptions: [
-                "Building a private, searchable home for tabs people do not want to lose",
-            ]
+            products: founderProducts,
         },
         {
             title: "Software Engineer",
             company: "AiSDR",
+            url: aiSdrUrl,
             dates: "Nov 2023 - Sep 2026",
             descriptions: [
                 "Building the leading AI sales platform at a YC-backed startup (S23 batch, raised $3M at $20M valuation)",
@@ -208,7 +216,7 @@ function Experience() {
         <div className='experience-container'>
             <h1>Experience</h1>
             <div className="experience-entries">
-                {experiences.map((entry) => <ExperienceEntry entry={entry} key={`${entry.company}-${entry.title}`} />)}
+                {experiences.map((entry) => <ExperienceEntry entry={entry} key={`${entry.title}-${entry.dates}`} />)}
             </div>
             <h2>Education</h2>
             <p className="experience-education">2020–2024 · Kyiv Polytechnic Institute · Software Engineering</p>

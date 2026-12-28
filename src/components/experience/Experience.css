@@ -67,6 +67,17 @@
   margin-top: 3px;
 }
 
+.experience-entry a {
+  color: var(--ink);
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.experience-entry a:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
 .experience-education {
   margin: 0;
   color: #34342f;
