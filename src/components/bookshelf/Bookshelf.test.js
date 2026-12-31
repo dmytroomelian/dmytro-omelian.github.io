@@ -1,11 +1,14 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { getAdminBookshelf, getPublicBookshelf, getPublicReadingList, updateAdminBookshelfEntry } from '../../api/siteData';
+import {
+  deleteAdminBookshelfEntry, getAdminBookshelf, getPublicBookshelf, getPublicReadingList, updateAdminBookshelfEntry,
+} from '../../api/siteData';
 import Book, { Cover, fitShelves } from './Book';
 import Bookshelf from './Bookshelf';
 
 jest.mock('../../api/siteData', () => ({
+  deleteAdminBookshelfEntry: jest.fn(),
   getAdminBookshelf: jest.fn(),
   updateAdminBookshelfEntry: jest.fn(),
   getPublicBookshelf: jest.fn(),
@@ -101,6 +104,7 @@ test('the public deep link only shows Polish books and never exposes status cont
   expect(screen.queryByText('Deep Learning')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Myśli/ }));
   expect(screen.queryByRole('group', { name: 'Reading status' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Remove from shelf' })).not.toBeInTheDocument();
   expect(screen.queryByText('Backlog')).not.toBeInTheDocument();
   expect(getAdminBookshelf).not.toHaveBeenCalled();
 });
@@ -125,4 +129,49 @@ test('only a confirmed admin move changes shelves, without overwriting metadata'
   fireEvent.click(dialog.getByRole('button', { name: 'Close book' }));
   expect(within(next).getByRole('button', { name: /The Brain/ })).toBeVisible();
   expect(within(active).queryByRole('button', { name: /The Brain/ })).not.toBeInTheDocument();
+});
+
+test('admins can cancel, retry and remove a book without losing their search', async () => {
+  getAdminBookshelf.mockResolvedValueOnce(books);
+  getPublicReadingList.mockResolvedValueOnce([]);
+  deleteAdminBookshelfEntry.mockResolvedValueOnce({ deleted: false }).mockResolvedValueOnce({ deleted: true });
+  renderShelf('/admin?view=shelves', { adminKeyword: 'test' });
+  const search = await screen.findByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'Eagleman' } });
+  fireEvent.click(screen.getByRole('button', { name: /The Brain/ }));
+  const dialog = within(screen.getByRole('dialog'));
+  const startRemoval = () => fireEvent.click(dialog.getByRole('button', { name: 'Remove from shelf' }));
+  startRemoval();
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  expect(cancel).toHaveFocus();
+  fireEvent.click(cancel);
+  expect(deleteAdminBookshelfEntry).not.toHaveBeenCalled();
+  startRemoval();
+  fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Couldn’t remove');
+  expect(deleteAdminBookshelfEntry).toHaveBeenCalledWith('test', 2);
+  fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
+  expect(await screen.findByText(/No books match/)).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(search).toHaveValue('Eagleman');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+  expect(screen.getByText('2 books to read')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /The Brain/ })).not.toBeInTheDocument();
+});
+
+test('removing one merged entry keeps the other copy and its own reading status', async () => {
+  const other = { ...books[1], id: 42, status: 'want_to_read' };
+  getAdminBookshelf.mockResolvedValueOnce([other, books[1]]);
+  getPublicReadingList.mockResolvedValueOnce([]);
+  deleteAdminBookshelfEntry.mockResolvedValueOnce({ deleted: true });
+  renderShelf('/admin?view=shelves', { adminKeyword: 'test' });
+  fireEvent.click(await screen.findByRole('button', { name: /The Brain/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove from shelf' }));
+  expect(screen.getByText(/Other copies will stay/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const next = screen.getByRole('region', { name: 'Next to read' });
+  expect(within(next).getByRole('button', { name: /The Brain/ })).toBeVisible();
+  expect(deleteAdminBookshelfEntry).toHaveBeenCalledTimes(1);
+  expect(deleteAdminBookshelfEntry).toHaveBeenCalledWith('test', 2);
 });

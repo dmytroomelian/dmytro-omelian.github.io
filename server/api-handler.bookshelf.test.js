@@ -24,6 +24,9 @@ test('only admins can read or change shelf status', async (t) => {
     release() {}
     async query(sql, params) {
       if (sql.includes('FROM bookshelf_entries e')) return { rows: [row], rowCount: 1 };
+      if (sql.startsWith('DELETE FROM bookshelf_entries')) {
+        return { rows: [], rowCount: params[0] === row.id ? 1 : 0 };
+      }
       if (sql.startsWith('UPDATE bookshelf_entries')) {
         assert.match(sql, /SET status = \$1, updated_at = NOW\(\) WHERE id = \$2/);
         assert.deepEqual(params, ['want_to_read', row.id]);
@@ -45,6 +48,7 @@ test('only admins can read or change shelf status', async (t) => {
   assert.equal('internalNotes' in before.entries[0], false);
   assert.equal((await request('admin/bookshelf')).status, 401);
   assert.equal((await request('admin/bookshelf/12', move)).status, 401);
+  assert.equal((await request('admin/bookshelf/12', { method: 'DELETE' })).status, 401);
   assert.equal((await (await request('admin/bookshelf', { headers })).json()).entries[0].status, 'active');
 
   const changed = await request('admin/bookshelf/12', { ...move, headers });
@@ -67,4 +71,7 @@ test('only admins can read or change shelf status', async (t) => {
     assert.match(JSON.stringify(result), /Myśli/);
     assert.doesNotMatch(JSON.stringify(result), /want_to_read|personal note/);
   }
+  const remove = { method: 'DELETE', headers };
+  assert.equal((await request('admin/bookshelf/99', remove)).status, 404);
+  assert.deepEqual(await (await request('admin/bookshelf/12', remove)).json(), { deleted: true });
 });

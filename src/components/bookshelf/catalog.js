@@ -88,6 +88,12 @@ export function unreadBooks(entries, readBooks, { admin = false } = {}) {
 
     const previous = unique.get(key);
     if (previous) {
+      // The admin wall shows one spine for multiple records. Keep the originals
+      // so removing a single record leaves the other editions intact.
+      if (admin) {
+        previous.copies ??= [{ ...previous }];
+        previous.copies.push(entry);
+      }
       // Prefer the printed author from the tagged Polish edition.
       if (entry.tags?.includes('polish')) previous.author = entry.author;
       previous.tags = [...new Set([...previous.tags, ...(entry.tags || [])])];

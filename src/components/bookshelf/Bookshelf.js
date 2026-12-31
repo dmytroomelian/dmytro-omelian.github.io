@@ -1,6 +1,8 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { getAdminBookshelf, getPublicBookshelf, getPublicReadingList, updateAdminBookshelfEntry } from '../../api/siteData';
+import {
+  deleteAdminBookshelfEntry, getAdminBookshelf, getPublicBookshelf, getPublicReadingList, updateAdminBookshelfEntry,
+} from '../../api/siteData';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/Dialog';
 import Book, { Cover, fitShelves } from './Book';
 import { groupBooks, readingStatuses, subjects, unreadBooks } from './catalog';
@@ -122,9 +124,29 @@ const Row = memo(function Row({ subject, pages, count, expanded, onOpen }) {
   );
 });
 
-function BookDetails({ book, books, onChange, onClose, onTag, trigger, onMove }) {
+function BookDetails({ book, books, onChange, onClose, onTag, trigger, onMove, onRemove }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const removeButton = useRef(null);
+
+  function confirmRemoval(show) {
+    setNotice('');
+    setConfirming(show);
+    if (!show) requestAnimationFrame(() => removeButton.current?.focus());
+  }
+
+  async function remove() {
+    setSaving(true);
+    setNotice('');
+    try {
+      await onRemove(book);
+    } catch {
+      setNotice('Couldn’t remove this book. Try again or sign in again.');
+      setSaving(false);
+    }
+  }
+
   async function move(status) {
     setSaving(true);
     setNotice('');
@@ -140,7 +162,7 @@ function BookDetails({ book, books, onChange, onClose, onTag, trigger, onMove })
 
   const index = books.indexOf(book);
   function turn(direction) {
-    if (saving) return;
+    if (saving || confirming) return;
     setNotice('');
     onChange(books[(index + books.length + direction) % books.length]);
   }
@@ -163,12 +185,12 @@ function BookDetails({ book, books, onChange, onClose, onTag, trigger, onMove })
               <div role="group" aria-label="Reading status">
                 {Object.entries(readingStatuses).map(([value, label]) => (
                   <button key={value} type="button" aria-pressed={value === book.status}
-                    disabled={saving || value === book.status} onClick={() => move(value)}>
+                    disabled={saving || confirming || value === book.status} onClick={() => move(value)}>
                     {label}
                   </button>
                 ))}
               </div>
-              <p role="status">{saving ? 'Saving…' : notice}</p>
+              {!confirming && <p role="status">{saving ? 'Saving…' : notice}</p>}
             </div>
           )}
           {book.isOnline && <p className="book-status">Online</p>}
@@ -178,10 +200,28 @@ function BookDetails({ book, books, onChange, onClose, onTag, trigger, onMove })
               {book.tags.map(tag => <button key={tag} type="button" disabled={saving} onClick={() => onTag(tag)}>{tag}</button>)}
             </div>
           )}
-          {books.length > 1 && (
+          {onRemove && confirming ? (
+            <div className="book-removal" role="group" aria-label="Confirm removal">
+              <p>{book.copies
+                ? `Remove “${book.copies[0].title}” by ${book.copies[0].author}? Other copies will stay on the shelf.`
+                : 'Remove this book from the shelf?'}</p>
+              <p>This permanently deletes the entry and its notes.</p>
+              {notice && <p role="alert">{notice}</p>}
+              <button type="button" autoFocus disabled={saving} onClick={() => confirmRemoval(false)}>Cancel</button>
+              <button type="button" className="confirm-remove" disabled={saving} onClick={remove}>
+                {saving ? 'Removing…' : 'Remove'}
+              </button>
+            </div>
+          ) : (books.length > 1 || onRemove) && (
             <div className="shelf-arrows">
-              <Arrow name="previous" label="Previous book" disabled={saving} onClick={() => turn(-1)} />
-              <Arrow name="next" label="Next book" disabled={saving} onClick={() => turn(1)} />
+              {onRemove && (
+                <button type="button" className="book-remove" ref={removeButton} disabled={saving}
+                  onClick={() => confirmRemoval(true)}>Remove from shelf</button>
+              )}
+              {books.length > 1 && <>
+                <Arrow name="previous" label="Previous book" disabled={saving} onClick={() => turn(-1)} />
+                <Arrow name="next" label="Next book" disabled={saving} onClick={() => turn(1)} />
+              </>}
             </div>
           )}
         </div>
@@ -247,6 +287,18 @@ function Bookshelf({ adminKeyword, onEdit, onLogout }) {
     setBooks(previous => previous.map(item => item === book ? moved : item));
     setSelected(moved);
     trigger.current = search.current;
+  }
+
+  async function removeBook(book) {
+    const result = await deleteAdminBookshelfEntry(adminKeyword, book.id);
+    if (result?.deleted !== true) throw new Error('Removal not confirmed');
+    const copies = book.copies?.filter(entry => entry.id !== book.id) || [];
+    const remaining = unreadBooks(copies, [], { admin: true });
+    const next = books.flatMap(item => item.id === book.id ? remaining : [item]);
+    trigger.current = search.current;
+    setSelected(null);
+    setBooks(next);
+    if (subject && !next.some(item => item.subject === subject)) filter(query, '');
   }
 
   function filter(text, category) {
@@ -315,7 +367,8 @@ function Bookshelf({ adminKeyword, onEdit, onLogout }) {
         </>
       )}
       {selected && <BookDetails book={selected} books={matches} onChange={setSelected}
-        onClose={() => setSelected(null)} onTag={browseTag} trigger={trigger} onMove={admin ? moveBook : undefined} />}
+        onClose={() => setSelected(null)} onTag={browseTag} trigger={trigger}
+        onMove={admin ? moveBook : undefined} onRemove={admin ? removeBook : undefined} />}
     </div>
   );
 }

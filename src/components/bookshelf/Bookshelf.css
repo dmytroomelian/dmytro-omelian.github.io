@@ -557,7 +557,7 @@
   gap: 4px;
 }
 
-.book-move button {
+.book-move button, .book-removal button {
   background: transparent;
   font: 500 13px var(--font-sans);
   border: 1px solid #bdbdb5;
@@ -580,6 +580,32 @@
   margin-top: 6px;
   font-size: 13px;
 }
+
+.book-remove {
+  margin-right: auto;
+  border: 0;
+  padding: 10px 0;
+  background: transparent;
+  color: #903b2f;
+  font: 500 14px var(--font-sans);
+  cursor: pointer;
+}
+
+.book-remove:hover:enabled { text-decoration: underline; text-underline-offset: 3px; }
+.book-removal {
+  border-top: 1px solid #22242029;
+  margin-top: 22px;
+  padding-top: 16px;
+  font: 500 15px/1.4 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.book-removal p + p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.book-removal p[role="alert"] { color: #903b2f; }
+.book-removal button { margin: 12px 8px 0 0; padding-inline: 16px; }
+.book-removal button.confirm-remove { color: white; background: #903b2f; border-color: #903b2f; }
+.book-removal button:hover:enabled { border-color: currentColor; }
+.book-removal button.confirm-remove:hover:enabled { background: #74271f; }
+.book-remove:disabled, .book-removal button:disabled { opacity: .6; cursor: default; }
 
 @media (max-width: 480px) {
   .shelf-admin-nav { font-size: 12px; gap: 10px; }
