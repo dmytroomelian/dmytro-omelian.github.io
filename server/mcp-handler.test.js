@@ -16,12 +16,22 @@ jest.mock('./db', () => ({
   },
   deleteBookshelfEntry: mockDeleteBookshelfEntry,
   deleteReadingListEntry: mockDeleteReadingListEntry,
-  getAllPostViews: jest.fn(),
+  getAllPostViews: async () => ({}),
   getBookshelfEntries: mockGetBookshelfEntries,
-  getBlogCommentCounts: jest.fn(),
+  getBlogCommentCounts: async () => ({}),
   getReadingListEntries: mockGetReadingListEntries,
   updateBookshelfEntry: mockUpdateBookshelfEntry,
   updateReadingListEntry: mockUpdateReadingListEntry,
+}));
+
+jest.mock('./site-content', () => ({
+  ...jest.requireActual('./site-content'),
+  getStaticSiteContent: async () => ({
+    about: { focusAreas: [] },
+    experience: { experiences: [], internships: [] },
+    news: [],
+    blogPosts: [],
+  }),
 }));
 
 const { handleMcpRequest } = require('./mcp-handler');
@@ -58,6 +68,65 @@ async function callTool(name, args, headers = { 'x-admin-key': ADMIN_KEY }) {
 
   return JSON.parse(response.body).result;
 }
+
+describe('bookshelf status privacy', () => {
+  beforeEach(() => {
+    process.env.ADMIN_API_KEY = ADMIN_KEY;
+    // Return private fields even for public reads to exercise the output boundary.
+    mockGetBookshelfEntries.mockReset().mockResolvedValue([
+      { id: 5, title: 'Orchards', author: 'Al', status: 'want_to_read', tags: ['trees'], internalNotes: 'secret' },
+      { id: 9, title: 'Pines', author: 'Bo', status: 'active', tags: ['trees'] },
+      { id: 4, title: 'Lakes', author: 'Cy', status: 'backlog', tags: [] },
+    ]);
+  });
+
+  test('public tag filtering retains order without status metadata or headings', async () => {
+    const result = await callTool('get_bookshelf', { tag: 'Trees' }, {});
+    expect(mockGetBookshelfEntries).toHaveBeenCalledWith({ includeStatus: false, includeInternalNotes: false });
+    expect(result.structuredContent.entries.map(book => book.id)).toEqual([5, 9]);
+    expect(JSON.stringify(result)).not.toMatch(/status|active|want.to.read|backlog|secret/i);
+    expect(result.content[0].text).toMatch(/Orchards[\s\S]*Pines/);
+  });
+
+  test('requires admin access to filter by status, including for counts', async () => {
+    const result = await callTool('get_bookshelf', { status: 'active' }, { 'x-admin-key': 'invalid' });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toMatch(/admin API key/i);
+    expect(mockGetBookshelfEntries).not.toHaveBeenCalled();
+  });
+
+  test('admin access enables statuses without implicitly returning private notes', async () => {
+    const result = await callTool('get_bookshelf', { status: 'want_to_read' }, { authorization: 'Bearer ' + ADMIN_KEY });
+    expect(mockGetBookshelfEntries).toHaveBeenCalledWith({ includeStatus: true, includeInternalNotes: false });
+    expect(result.structuredContent.entries).toMatchObject([{ id: 5, status: 'want_to_read' }]);
+    expect(result.content[0].text).toContain('## Next to read (1)');
+    expect(JSON.stringify(result)).not.toContain('secret');
+    const notes = await callTool('get_bookshelf', { includePrivateNotes: true });
+    expect(notes.structuredContent.entries[0].internalNotes).toBe('secret');
+  });
+
+  test('the public bookshelf resource does not group or sort by reading status', async () => {
+    const response = await handleMcpRequest({
+      method: 'POST',
+      requestUrl: REQUEST_URL,
+      headers: {},
+      readJsonBody: async () => ({
+        jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: 'portfolio://bookshelf' },
+      }),
+    });
+    const text = JSON.parse(response.body).result.contents[0].text;
+    expect(text).toMatch(/Orchards[\s\S]*Pines[\s\S]*Lakes/);
+    expect(text).not.toMatch(/##|active|want.to.read|backlog|secret/i);
+  });
+
+  test('public search cannot reveal statuses in matches or excerpts', async () => {
+    const result = await callTool('search_site_content', { query: 'Orchards' }, {});
+    expect(result.structuredContent.matches[0].type).toBe('bookshelf');
+    expect(JSON.stringify(result)).not.toMatch(/want_to_read|secret/);
+    const byStatus = await callTool('search_site_content', { query: 'want_to_read' }, {});
+    expect(byStatus.structuredContent.matches).toEqual([]);
+  });
+});
 
 describe('bookshelf write tools', () => {
   beforeEach(() => {

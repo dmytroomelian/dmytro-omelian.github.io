@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import Bookshelf from '../bookshelf/Bookshelf';
 import './Admin.css';
 import { getAdminReadingList } from '../../api/siteData';
 import BookshelfWorkspace from './BookshelfWorkspace';
@@ -34,7 +36,9 @@ function storeKeyword(keyword) {
 function Admin() {
   const [keywordInput, setKeywordInput] = useState('');
   const [adminKeyword, setAdminKeyword] = useState(getStoredKeyword);
-  const [activeWorkspace, setActiveWorkspace] = useState(DEFAULT_ADMIN_WORKSPACE);
+  const [params, setParams] = useSearchParams();
+  const activeWorkspace = params.get('view') || DEFAULT_ADMIN_WORKSPACE;
+  const setActiveWorkspace = view => setParams(view === DEFAULT_ADMIN_WORKSPACE ? {} : { view });
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState('');
   const hasAuthenticatedSession = Boolean(adminKeyword);
@@ -57,7 +61,6 @@ function Admin() {
       storeKeyword(trimmedKeyword);
       setAdminKeyword(trimmedKeyword);
       setKeywordInput('');
-      setActiveWorkspace(DEFAULT_ADMIN_WORKSPACE);
     } catch (error) {
       clearStoredKeyword();
       setAuthError('Keyword is invalid.');
@@ -106,6 +109,10 @@ function Admin() {
         </form>
       </div>
     );
+  }
+
+  if (activeWorkspace === 'shelves') {
+    return <Bookshelf adminKeyword={adminKeyword} onLogout={handleLogout} onEdit={() => setActiveWorkspace('bookshelf')} />;
   }
 
   if (activeWorkspace === 'bookshelf') {

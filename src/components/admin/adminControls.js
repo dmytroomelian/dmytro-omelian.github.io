@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 export const ADMIN_WORKSPACES = [
   { value: 'readingList', label: 'Reading list' },
   { value: 'bookshelf', label: 'Bookshelf' },
+  { value: 'shelves', label: 'Shelves' },
 ];
 
 export function AdminWorkspaceSwitch({ activeWorkspace, onWorkspaceChange }) {

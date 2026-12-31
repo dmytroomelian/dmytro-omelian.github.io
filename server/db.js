@@ -1557,12 +1557,15 @@ function mapBookshelfRow(row, options = {}) {
     id: Number(row.id),
     title: row.title,
     author: row.author,
-    status: row.status,
     isOnline: Boolean(row.is_online),
     url: normalizeOptionalStoredText(row.url),
     sortOrder: Number(row.sort_order),
     tags: row.tags ? row.tags.filter(Boolean) : [],
   };
+
+  if (options.includeStatus || options.includeInternalNotes) {
+    entry.status = row.status;
+  }
 
   if (options.includeInternalNotes) {
     entry.internalNotes = normalizeOptionalStoredText(row.internal_notes) || '';
@@ -1681,6 +1684,16 @@ async function createBookshelfEntry(payload) {
 
 async function updateBookshelfEntry(entryId, payload) {
   await ensureDatabase();
+
+  // A move on the wall must not rewrite metadata being edited elsewhere.
+  if (payload.status !== undefined && Object.keys(payload).length === 1) {
+    const status = normalizeBookshelfStatus(payload.status);
+    const result = await query(
+      'UPDATE bookshelf_entries SET status = $1, updated_at = NOW() WHERE id = $2',
+      [status, entryId]
+    );
+    return result.rowCount ? getBookshelfEntryById(entryId, { includeInternalNotes: true }) : null;
+  }
 
   const updatedEntryId = await withTransaction(async (db) => {
     const existingResult = await db.query('SELECT id FROM bookshelf_entries WHERE id = $1', [entryId]);

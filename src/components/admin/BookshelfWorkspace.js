@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { readingStatuses as STATUS_LABELS } from '../bookshelf/catalog';
 import {
   autoTagBookshelfEntry,
   createAdminBookshelfEntry,
@@ -16,23 +17,7 @@ import {
   useAdminKeyboardShortcuts,
 } from './adminControls';
 
-const STATUS_OPTIONS = [
-  { value: 'active', label: 'Active' },
-  { value: 'want_to_read', label: 'Want to Read' },
-  { value: 'backlog', label: 'Backlog' },
-];
-
-const STATUS_LABELS = {
-  active: 'Active',
-  want_to_read: 'Want to Read',
-  backlog: 'Backlog',
-};
-
-const QUICK_STATUS_ACTION_LABELS = {
-  active: 'Set Active',
-  want_to_read: 'Move to Want to Read',
-  backlog: 'Move to Backlog',
-};
+const STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
 function getEmptyBookDraft() {
   return {
@@ -410,16 +395,7 @@ function BookshelfWorkspace({
     setStatusMessage('');
 
     try {
-      const result = await updateAdminBookshelfEntry(adminKeyword, entry.id, {
-        title: String(entry.title || '').trim(),
-        author: String(entry.author || '').trim(),
-        status: nextStatus,
-        isOnline: Boolean(entry.isOnline),
-        url: String(entry.url || '').trim() || null,
-        sortOrder: entry.sortOrder,
-        tags: parseTags(entry.tags),
-        internalNotes: String(entry.internalNotes || '').trim(),
-      });
+      const result = await updateAdminBookshelfEntry(adminKeyword, entry.id, { status: nextStatus });
 
       if (selectedEntryId === entry.id && result.entry) {
         setDraft(getDraftFromEntry(result.entry));
@@ -634,7 +610,7 @@ function BookshelfWorkspace({
                               role="menuitem"
                               onClick={(event) => handleQuickStatusChange(event, entry, value)}
                             >
-                              {entry.status === value ? `Current: ${STATUS_LABELS[value]}` : QUICK_STATUS_ACTION_LABELS[value]}
+                              {entry.status === value ? `Current: ${STATUS_LABELS[value]}` : `Move to ${STATUS_LABELS[value]}`}
                             </button>
                           ))}
                         </div>

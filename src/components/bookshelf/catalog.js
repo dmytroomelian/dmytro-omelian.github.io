@@ -4,6 +4,7 @@ import untaggedSubjects from './untaggedSubjects.json';
 export const subjects = {
   business: 'Business & startups',
   tech: 'Technology & engineering',
+  polish: 'Polish books',
   fiction: 'Fiction & literature',
   lives: 'Biography & memoir',
   ideas: 'Philosophy & essays',
@@ -34,6 +35,7 @@ const fallbackSubjects = new Map(Object.entries(untaggedSubjects)
 
 function getSubject({ id, tags }) {
   const matches = tags.map(tag => tag.toLowerCase());
+  if (matches.includes('polish')) return 'polish';
   if (matches.length === 0) return fallbackSubjects.get(Number(id)) || 'other';
   const subject = Object.keys(subjectTags).find(key => matches.some(tag => subjectTags[key].includes(tag)));
   if (subject) return subject;
@@ -41,7 +43,7 @@ function getSubject({ id, tags }) {
 }
 
 export function searchable(text) {
-  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+  return text.toLowerCase().replaceAll('ł', 'l').normalize('NFD').replace(/\p{M}/gu, '')
     .replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
@@ -61,13 +63,19 @@ function finishedKeys(readBooks) {
   return read;
 }
 
-const priority = ['active', 'want_to_read', 'backlog'];
+export const readingStatuses = {
+  active: 'In progress',
+  want_to_read: 'Next to read',
+  backlog: 'Backlog',
+};
 
-export function unreadBooks(entries, readBooks) {
+const priority = Object.keys(readingStatuses);
+
+export function unreadBooks(entries, readBooks, { admin = false } = {}) {
   const finished = finishedKeys(readBooks);
   const unique = new Map();
-  const candidates = entries.filter(book => priority.includes(book.status))
-    .sort((a, b) => priority.indexOf(a.status) - priority.indexOf(b.status));
+  const candidates = entries.filter(book => book.status === undefined || priority.includes(book.status));
+  if (admin) candidates.sort((a, b) => priority.indexOf(a.status) - priority.indexOf(b.status));
 
   // A subtitle may be absent in one source. Keep distinct subtitled volumes separate.
   const shortKeys = new Set(candidates.map(book => bookKey(book.title, book.author)));
@@ -80,6 +88,8 @@ export function unreadBooks(entries, readBooks) {
 
     const previous = unique.get(key);
     if (previous) {
+      // Prefer the printed author from the tagged Polish edition.
+      if (entry.tags?.includes('polish')) previous.author = entry.author;
       previous.tags = [...new Set([...previous.tags, ...(entry.tags || [])])];
       if (full !== short && key === short) previous.title = entry.title;
       previous.url ||= entry.url;
@@ -90,22 +100,29 @@ export function unreadBooks(entries, readBooks) {
   }
 
   return Array.from(unique.values(), (book) => {
+    if (!admin) delete book.status;
     const subject = getSubject(book);
     const search = searchable([book.title, book.author, subjects[subject], ...book.tags].join(' '));
     return { ...book, subject, search };
   });
 }
 
-export function groupBooks(books, query, subject) {
+export function groupBooks(books, query, subject, { admin = false } = {}) {
   const tag = query.startsWith('#') && searchable(query.slice(1));
   const terms = searchable(query).split(' ');
-  const groups = new Map(Object.keys(subjects).map(key => [key, []]));
+  const showQueue = admin && !subject;
+  const keys = showQueue ? ['active', 'want_to_read', ...Object.keys(subjects)] : Object.keys(subjects);
+  const groups = new Map(keys.map(key => [key, []]));
   for (const book of books) {
     if (subject && subject !== book.subject) continue;
     const matches = tag
       ? book.tags.some(value => searchable(value) === tag)
       : terms.every(term => book.search.includes(term));
-    if (matches) groups.get(book.subject).push(book);
+    if (!matches) continue;
+    const queued = showQueue && (book.status === 'active' || book.status === 'want_to_read');
+    groups.get(queued ? book.status : book.subject).push(book);
   }
-  return Array.from(groups).filter(([, group]) => group.length);
+  return Array.from(groups).filter(([key, group]) =>
+    group.length || (!query && showQueue && (key === 'active' || key === 'want_to_read'))
+  );
 }

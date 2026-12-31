@@ -28,7 +28,7 @@ const {
 
 const SERVER_NAME = 'dmytro_website';
 const SERVER_TITLE = 'Dmytro Omelian Website MCP';
-const SERVER_DESCRIPTION = "Public MCP server for Dmytro Omelian\u2019s profile, timeline, blog, bookshelf, and reading list. Private notes and writes require an admin API key.";
+const SERVER_DESCRIPTION = "Public MCP server for Dmytro Omelian\u2019s profile, timeline, blog, bookshelf, and reading list. Reading status, private notes and writes require an admin API key.";
 const RESOURCE_SCHEME = 'portfolio';
 const DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 const LATEST_PROTOCOL_VERSION = '2025-11-25';
@@ -95,7 +95,7 @@ const RESOURCE_DEFINITIONS = [
     uri: `${RESOURCE_SCHEME}://bookshelf`,
     name: 'bookshelf',
     title: 'Bookshelf',
-    description: 'Personal bookshelf with books grouped by status (active, want to read, backlog) and tagged by topic.',
+    description: 'Personal bookshelf with topic tags. Reading status is available to admins only.',
     mimeType: 'text/markdown',
   },
 ];
@@ -195,13 +195,13 @@ const TOOL_DEFINITIONS = [
   {
     name: 'get_bookshelf',
     title: 'Get bookshelf',
-    description: 'Return books from the personal bookshelf. Can filter by status (active, want_to_read, backlog) and/or tag.',
+    description: 'Return books from the personal bookshelf, optionally filtered by tag. Reading status and status filters require an admin API key.',
     inputSchema: {
       type: 'object',
       properties: {
         status: {
           type: 'string',
-          description: 'Filter by status. One of: active, want_to_read, backlog.',
+          description: 'Filter by reading status. Requires an admin API key.',
           enum: ['active', 'want_to_read', 'backlog'],
         },
         tag: {
@@ -961,7 +961,7 @@ function negotiateProtocolVersion(requestedVersion) {
 function getServerInstructions() {
   return [
     'Use this server as public context about Dmytro Omelian.',
-    'Private bookshelf notes and bookshelf/reading-list write tools are available only when the request includes a valid admin API key.',
+    'Reading status, private bookshelf notes and bookshelf/reading-list write tools are available only when the request includes a valid admin API key.',
     'Use get_reading_list to find reading-list book ids and current scores before calling update_reading_list_book; pass includeNotes to read saved summaries.',
     'Prefer exact dates and distinguish between blog posts, reading notes, and career timeline items.',
     'If information is not present in the resources or tool results, say so instead of guessing.',
@@ -973,7 +973,7 @@ function buildRulesMarkdown() {
     '# Usage rules',
     '',
     '- Public resources and tools are read-only.',
-    '- Private MCP writes require a valid admin API key.',
+    '- Reading status, private notes and writes require a valid admin API key.',
     '- Prefer exact dates when summarizing experience, updates, or blog posts.',
     '- If information is missing from the provided resources or tool results, say so explicitly.',
     '- When possible, cite the resource URI or tool result you used.',
@@ -981,14 +981,14 @@ function buildRulesMarkdown() {
 }
 
 const BOOKSHELF_STATUS_LABELS = {
-  active: 'Active',
-  want_to_read: 'Want to Read',
+  active: 'In progress',
+  want_to_read: 'Next to read',
   backlog: 'Backlog',
 };
 
 const BOOKSHELF_STATUS_ORDER = ['active', 'want_to_read', 'backlog'];
 
-function renderBookshelfMarkdown(entries, { statusFilter, tagFilter, includePrivateNotes = false } = {}) {
+function renderBookshelfMarkdown(entries, { statusFilter, tagFilter, includeStatus = false, includePrivateNotes = false } = {}) {
   if (entries.length === 0) {
     const filters = [statusFilter, tagFilter].filter(Boolean).join(', ');
     return filters
@@ -996,37 +996,31 @@ function renderBookshelfMarkdown(entries, { statusFilter, tagFilter, includePriv
       : '# Bookshelf\n\nNo books on the shelf yet.';
   }
 
-  const grouped = {};
-
-  for (const status of BOOKSHELF_STATUS_ORDER) {
-    grouped[status] = [];
-  }
-
-  for (const entry of entries) {
-    const status = grouped[entry.status] ? entry.status : 'backlog';
-    grouped[status].push(entry);
-  }
-
-  const sections = BOOKSHELF_STATUS_ORDER
-    .filter((status) => grouped[status].length > 0)
-    .map((status) => {
-      const label = BOOKSHELF_STATUS_LABELS[status];
-      const lines = grouped[status].map((e) => {
-        const tags = (e.tags || []).length > 0 ? ` [${e.tags.join(', ')}]` : '';
-        const online = e.isOnline ? ' (online)' : '';
-        const privateNotes = includePrivateNotes && e.internalNotes
-          ? `\n  - Private notes: ${e.internalNotes.replace(/\n+/g, '\n    ')}`
-          : '';
-        return `- **${e.title}** — ${e.author}${online}${tags}${privateNotes}`;
-      });
-      return `## ${label} (${grouped[status].length})\n\n${lines.join('\n')}`;
-    });
-
   const title = statusFilter || tagFilter
     ? `# Bookshelf (filtered: ${[statusFilter, tagFilter].filter(Boolean).join(', ')})`
     : `# Bookshelf (${entries.length} books)`;
 
-  return [title, '', ...sections].join('\n\n');
+  function renderBook(entry) {
+    const tags = entry.tags?.length ? ` [${entry.tags.join(', ')}]` : '';
+    const online = entry.isOnline ? ' (online)' : '';
+    const notes = includePrivateNotes && entry.internalNotes
+      ? `\n  - Private notes: ${entry.internalNotes.replace(/\n+/g, '\n    ')}`
+      : '';
+    return `- **${entry.title}** — ${entry.author}${online}${tags}${notes}`;
+  }
+
+  if (!includeStatus) {
+    return `${title}\n\n${entries.map(renderBook).join('\n')}`;
+  }
+
+  const sections = [title];
+  for (const status of BOOKSHELF_STATUS_ORDER) {
+    const group = entries.filter((entry) => entry.status === status);
+    if (group.length) {
+      sections.push(`## ${BOOKSHELF_STATUS_LABELS[status]} (${group.length})\n\n${group.map(renderBook).join('\n')}`);
+    }
+  }
+  return sections.join('\n\n');
 }
 
 async function getBlogStats(posts) {
@@ -1052,7 +1046,7 @@ async function getStaticContext() {
   };
 }
 
-async function readResource(uri) {
+async function readResource(uri, headers) {
   const staticContext = await getStaticContext();
 
   if (uri === `${RESOURCE_SCHEME}://rules`) {
@@ -1096,8 +1090,9 @@ async function readResource(uri) {
   }
 
   if (uri === `${RESOURCE_SCHEME}://bookshelf`) {
-    const allEntries = await getBookshelfEntries();
-    return createTextResource(uri, renderBookshelfMarkdown(allEntries));
+    const includeStatus = hasPrivateMcpAccess(headers);
+    const allEntries = await getBookshelfEntries({ includeStatus });
+    return createTextResource(uri, renderBookshelfMarkdown(allEntries, { includeStatus }));
   }
 
   let parsedUri;
@@ -1198,7 +1193,7 @@ function scoreText(value, query, tokens) {
   return score;
 }
 
-async function searchSiteContent({ query, limit }) {
+async function searchSiteContent({ query, limit, includeStatus }) {
   const normalizedQuery = String(query || '').trim().toLowerCase();
 
   if (!normalizedQuery) {
@@ -1264,14 +1259,14 @@ async function searchSiteContent({ query, limit }) {
     });
   });
 
-  const bookshelfEntries = await getBookshelfEntries().catch(() => []);
+  const bookshelfEntries = await getBookshelfEntries({ includeStatus }).catch(() => []);
 
   bookshelfEntries.forEach((entry) => {
     searchCandidates.push({
       type: 'bookshelf',
       title: `${entry.title} — ${entry.author}`,
       uri: `${RESOURCE_SCHEME}://bookshelf`,
-      body: [entry.title, entry.author, entry.status, ...(entry.tags || [])].join(' '),
+      body: [entry.title, entry.author, ...(includeStatus ? [entry.status] : []), ...(entry.tags || [])].join(' '),
     });
   });
 
@@ -2034,11 +2029,12 @@ async function callTool(name, args = {}, context = {}) {
     const tagFilter = args.tag ? String(args.tag).trim().toLowerCase() : null;
     const includePrivateNotes = normalizeBoolean(args.includePrivateNotes, false);
 
-    if (includePrivateNotes) {
+    if (includePrivateNotes || statusFilter) {
       ensurePrivateMcpAccess(context.headers);
     }
 
-    let allEntries = await getBookshelfEntries({ includeInternalNotes: includePrivateNotes });
+    const includeStatus = hasPrivateMcpAccess(context.headers);
+    let allEntries = await getBookshelfEntries({ includeStatus, includeInternalNotes: includePrivateNotes });
 
     if (statusFilter) {
       allEntries = allEntries.filter((e) => e.status === statusFilter);
@@ -2053,18 +2049,18 @@ async function callTool(name, args = {}, context = {}) {
     const entries = allEntries.slice(0, limit);
 
     return createToolResult({
-      text: renderBookshelfMarkdown(entries, { statusFilter, tagFilter, includePrivateNotes }),
+      text: renderBookshelfMarkdown(entries, { statusFilter, tagFilter, includeStatus, includePrivateNotes }),
       structuredContent: {
         totalCount: allEntries.length,
         returnedCount: entries.length,
-        statusFilter,
+        ...(includeStatus ? { statusFilter } : {}),
         tagFilter,
         includePrivateNotes,
         entries: entries.map((e) => ({
           id: e.id,
           title: e.title,
           author: e.author,
-          status: e.status,
+          ...(includeStatus ? { status: e.status } : {}),
           isOnline: e.isOnline,
           tags: e.tags || [],
           ...(includePrivateNotes ? { internalNotes: e.internalNotes || '' } : {}),
@@ -2079,7 +2075,7 @@ async function callTool(name, args = {}, context = {}) {
   if (name === 'search_site_content') {
     const query = String(args.query || '').trim();
     const limit = normalizeLimit(args.limit, 8, { min: 1, max: 25 });
-    const matches = await searchSiteContent({ query, limit });
+    const matches = await searchSiteContent({ query, limit, includeStatus: hasPrivateMcpAccess(context.headers) });
 
     return createToolResult({
       text: toMarkdownList('Search results', matches, (match) => `- [${match.title}](${match.uri}) [${match.type}]\n  ${match.excerpt}`),
@@ -2412,7 +2408,7 @@ async function handleJsonRpcMessage(message, { headers, requestUrl }) {
         return {
           protocolVersion,
           payload: createJsonRpcSuccess(message.id, {
-            contents: [await readResource(String(message.params?.uri || '').trim())],
+            contents: [await readResource(String(message.params?.uri || '').trim(), headers)],
           }),
         };
       case 'tools/list':

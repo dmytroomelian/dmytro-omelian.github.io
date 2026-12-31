@@ -491,3 +491,65 @@
   .book-display .book-cover { animation: none; }
   .book-spine, .book-cover { transition: none; }
 }
+
+.shelf-admin-nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 0 8px;
+  color: var(--muted);
+  font: 14px var(--font-sans);
+}
+
+.shelf-admin-nav button {
+  color: var(--ink);
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.shelf-admin-nav button:hover { text-decoration: underline; }
+.shelf-admin-nav span { margin-left: auto; }
+
+.empty-shelf {
+  padding: 28px 18px 40px;
+  color: var(--muted);
+  font: 15px/1.4 var(--font-sans);
+}
+
+.book-move { margin-top: 24px; }
+.book-move [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.book-move button {
+  background: transparent;
+  font: 500 13px var(--font-sans);
+  border: 1px solid #bdbdb5;
+  color: #252823;
+  border-radius: 5px;
+  padding: 10px 8px;
+  cursor: pointer;
+}
+
+.book-move button:hover:enabled { background: #e5e7e0; }
+.book-move button:disabled { cursor: default; }
+.book-move button[aria-pressed="true"] {
+  color: white;
+  background: #235137;
+  border-color: #235137;
+}
+
+.book-move p {
+  min-height: 1.5em;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+@media (max-width: 480px) {
+  .shelf-admin-nav { font-size: 12px; gap: 10px; }
+  .book-move button { padding-inline: 6px; font-size: 12px; }
+}

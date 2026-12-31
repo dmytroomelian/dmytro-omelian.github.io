@@ -1,8 +1,9 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getPublicBookshelf, getPublicReadingList } from '../../api/siteData';
+import { useSearchParams } from 'react-router-dom';
+import { getAdminBookshelf, getPublicBookshelf, getPublicReadingList, updateAdminBookshelfEntry } from '../../api/siteData';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/Dialog';
 import Book, { Cover, fitShelves } from './Book';
-import { groupBooks, subjects, unreadBooks } from './catalog';
+import { groupBooks, readingStatuses, subjects, unreadBooks } from './catalog';
 
 import './Bookshelf.css';
 
@@ -44,7 +45,7 @@ const Row = memo(function Row({ subject, pages, count, expanded, onOpen }) {
   const scroll = useRef(null);
   const [position, setPosition] = useState(0);
   const [preview, setPreview] = useState('');
-  const label = subjects[subject];
+  const label = subjects[subject] || readingStatuses[subject];
   const volumes = useMemo(() => pages.map((page, pageIndex) => (
     <div className="shelf-page" key={pageIndex}>
       <div className="shelf-volumes">
@@ -60,7 +61,8 @@ const Row = memo(function Row({ subject, pages, count, expanded, onOpen }) {
     const track = scroll.current;
     track.scrollTo?.({ left: 0, behavior: 'instant' });
     track.querySelector('[tabindex="0"]')?.setAttribute('tabindex', '-1');
-    track.querySelector('button').tabIndex = 0;
+    const first = track.querySelector('button');
+    if (first) first.tabIndex = 0;
     setPosition(0);
     setPreview('');
   }, [pages, expanded]);
@@ -109,43 +111,77 @@ const Row = memo(function Row({ subject, pages, count, expanded, onOpen }) {
         onScroll={onScroll}
         onKeyDown={moveFocus} onMouseOver={showTitle} onMouseLeave={() => setPreview('')}
         onFocus={focusBook} onBlur={() => setPreview('')}>
-        {volumes}
+        {count === 0 ? (
+          <div className="shelf-page">
+            <p className="empty-shelf">Open a book and choose “{label}” to put it here.</p>
+            <div className="shelf-board" aria-hidden="true" />
+          </div>
+        ) : volumes}
       </div>
     </section>
   );
 });
 
-function BookDetails({ book, books, onChange, onClose, onTag, trigger }) {
+function BookDetails({ book, books, onChange, onClose, onTag, trigger, onMove }) {
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+  async function move(status) {
+    setSaving(true);
+    setNotice('');
+    try {
+      await onMove(book, status);
+      setNotice(`Moved to ${readingStatuses[status]}.`);
+    } catch {
+      setNotice('Couldn’t move this book. Try again or sign in again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const index = books.indexOf(book);
-  const turn = direction => onChange(books[(index + books.length + direction) % books.length]);
+  function turn(direction) {
+    if (saving) return;
+    setNotice('');
+    onChange(books[(index + books.length + direction) % books.length]);
+  }
   function navigate(event) {
     if (event.key === 'ArrowRight') turn(1);
     if (event.key === 'ArrowLeft') turn(-1);
   }
   return (
-    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+    <Dialog open onOpenChange={open => { if (!open && !saving) onClose(); }}>
       <DialogContent className="book-details" onKeyDown={navigate}
         onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}>
-        <DialogClose className="shelf-icon book-close" aria-label="Close book"><Icon name="close" /></DialogClose>
+        <DialogClose className="shelf-icon book-close" aria-label="Close book" disabled={saving}><Icon name="close" /></DialogClose>
         <div className="book-display"><Cover book={book} key={book.id} /></div>
         <div className="book-description" aria-live="polite">
           <p className="book-subject">{subjects[book.subject]}</p>
           <DialogTitle>{book.title}</DialogTitle>
           <DialogDescription>{book.author}</DialogDescription>
-          <p className="book-status">
-            {{ active: 'Currently reading', want_to_read: 'Want to read', backlog: 'Backlog' }[book.status]}
-            {book.isOnline && ' · Online'}
-          </p>
+          {onMove && (
+            <div className="book-move">
+              <div role="group" aria-label="Reading status">
+                {Object.entries(readingStatuses).map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={value === book.status}
+                    disabled={saving || value === book.status} onClick={() => move(value)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p role="status">{saving ? 'Saving…' : notice}</p>
+            </div>
+          )}
+          {book.isOnline && <p className="book-status">Online</p>}
           {book.url && <a href={book.url} target="_blank" rel="noopener noreferrer">Visit book page ↗</a>}
           {book.tags.length > 0 && (
             <div className="book-tags">
-              {book.tags.map(tag => <button key={tag} type="button" onClick={() => onTag(tag)}>{tag}</button>)}
+              {book.tags.map(tag => <button key={tag} type="button" disabled={saving} onClick={() => onTag(tag)}>{tag}</button>)}
             </div>
           )}
           {books.length > 1 && (
             <div className="shelf-arrows">
-              <Arrow name="previous" label="Previous book" onClick={() => turn(-1)} />
-              <Arrow name="next" label="Next book" onClick={() => turn(1)} />
+              <Arrow name="previous" label="Previous book" disabled={saving} onClick={() => turn(-1)} />
+              <Arrow name="next" label="Next book" disabled={saving} onClick={() => turn(1)} />
             </div>
           )}
         </div>
@@ -154,13 +190,16 @@ function BookDetails({ book, books, onChange, onClose, onTag, trigger }) {
   );
 }
 
-function Bookshelf() {
+function Bookshelf({ adminKeyword, onEdit, onLogout }) {
+  const admin = Boolean(adminKeyword);
+  const [params, setParams] = useSearchParams();
+  const category = params.get('category');
+  const subject = Object.hasOwn(subjects, category) ? category : '';
   const [books, setBooks] = useState(null);
   const [width, setWidth] = useState(72);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState('');
-  const [subject, setSubject] = useState('');
   const [selected, setSelected] = useState(null);
   const trigger = useRef(null);
   const search = useRef(null);
@@ -169,13 +208,14 @@ function Bookshelf() {
   useEffect(() => {
     let active = true;
     setFailed(false);
-    Promise.all([getPublicBookshelf(), getPublicReadingList()])
+    const shelf = admin ? getAdminBookshelf(adminKeyword) : getPublicBookshelf();
+    Promise.all([shelf, getPublicReadingList()])
       .then(([entries, finished]) => {
-        if (active) setBooks(unreadBooks(entries, finished));
+        if (active) setBooks(unreadBooks(entries, finished, { admin }));
       })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [attempt]);
+  }, [attempt, admin, adminKeyword]);
 
   useLayoutEffect(() => {
     const node = wall.current;
@@ -191,18 +231,32 @@ function Bookshelf() {
   }, []);
 
   const categories = useMemo(() => groupBooks(books || [], '', ''), [books]);
-  const rows = useMemo(() => groupBooks(books || [], query, subject).map(([key, group]) => ({
+  const rows = useMemo(() => groupBooks(books || [], query, subject, { admin }).map(([key, group]) => ({
     subject: key, count: group.length, pages: fitShelves(group, width),
-  })), [books, query, subject, width]);
+  })), [books, query, subject, width, admin]);
   const matches = useMemo(() => rows.flatMap(row => row.pages.flatMap(page => page.map(item => item.book))), [rows]);
   const openBook = useCallback((book, button) => {
     trigger.current = button;
     setSelected(book);
   }, []);
 
+  async function moveBook(book, status) {
+    const result = await updateAdminBookshelfEntry(adminKeyword, book.id, { status });
+    if (result.entry?.status !== status || result.entry.id !== book.id) throw new Error('Move not confirmed');
+    const moved = { ...book, status };
+    setBooks(previous => previous.map(item => item === book ? moved : item));
+    setSelected(moved);
+    trigger.current = search.current;
+  }
+
   function filter(text, category) {
     setQuery(text);
-    setSubject(category);
+    if (category !== subject) {
+      const next = new URLSearchParams(params);
+      if (category) next.set('category', category);
+      else next.delete('category');
+      setParams(next, { replace: true });
+    }
     if (wall.current.getBoundingClientRect().top < 0) {
       wall.current.scrollIntoView({ behavior: 'instant' });
     }
@@ -216,6 +270,13 @@ function Bookshelf() {
 
   return (
     <div className="bookshelf-container" ref={wall}>
+      {admin && (
+        <div className="shelf-admin-nav">
+          <button type="button" onClick={onEdit}>← Bookshelf editor</button>
+          <span>Private view</span>
+          <button type="button" onClick={onLogout}>Log out</button>
+        </div>
+      )}
       <div className="shelf-tools">
         <div className="shelf-title">
           <h1>My bookshelf</h1>
@@ -254,7 +315,7 @@ function Bookshelf() {
         </>
       )}
       {selected && <BookDetails book={selected} books={matches} onChange={setSelected}
-        onClose={() => setSelected(null)} onTag={browseTag} trigger={trigger} />}
+        onClose={() => setSelected(null)} onTag={browseTag} trigger={trigger} onMove={admin ? moveBook : undefined} />}
     </div>
   );
 }

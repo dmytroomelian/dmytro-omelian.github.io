@@ -7,7 +7,7 @@ function book(title, author, options = {}) {
 test('only active, planned and backlogged books appear on the wall', () => {
   const entries = ['read', 'backlog', 'completed', 'want_to_read', 'active']
     .map(status => book(status, 'Author', { status }));
-  expect(unreadBooks(entries, []).map(entry => entry.status))
+  expect(unreadBooks(entries, [], { admin: true }).map(entry => entry.status))
     .toEqual(['active', 'want_to_read', 'backlog']);
 });
 
@@ -33,7 +33,7 @@ test('combines duplicate metadata while preserving the higher priority edition',
     tags: ['science', 'engineering'], isOnline: true, url: 'https://example.com/book',
   });
   const planned = book('Ignition', 'John D Clark', { status: 'want_to_read', tags: ['science'] });
-  expect(unreadBooks([copy, planned], [])).toMatchObject([{
+  expect(unreadBooks([copy, planned], [], { admin: true })).toMatchObject([{
     ...planned, tags: ['science', 'engineering'], isOnline: true, url: copy.url,
   }]);
   expect(planned.tags).toEqual(['science']);
@@ -63,4 +63,26 @@ test('matches a missing subtitle while preserving distinct volumes', () => {
   const second = book('Essays: Volume Two', 'Author');
   expect(unreadBooks([first, second], [first]).map(item => item.title)).toEqual([second.title]);
   expect(unreadBooks([book('Essays', 'Author')], [first])).toEqual([]);
+});
+
+test('public rows without status work, and private status cannot affect public order', () => {
+  const entries = [book('First', 'A'), book('Second', 'B', { status: 'active' }), { title: 'Third', author: 'C' }];
+  const visible = unreadBooks(entries, []);
+  expect(visible.map(item => item.title)).toEqual(['First', 'Second', 'Third']);
+  expect(visible.every(item => !('status' in item))).toBe(true);
+});
+
+test('Polish editions are grouped once, including an untagged edition, and stay searchable', () => {
+  const entries = [
+    book('Mały Książę', 'Antoine de Saintexupery', { id: 692, status: 'want_to_read' }),
+    book('Mały Książę', 'Antoine de Saint-Exupéry', { id: 512, tags: ['fiction', 'polish'] }),
+    book('Wichrowe Wzgórza', 'Emily Bronte', { id: 746 }),
+    book('The Little Prince', 'Antoine de Saint-Exupéry', { id: 11, tags: ['fiction'] }),
+  ];
+  const admin = { admin: true };
+  const shelf = unreadBooks(entries, [], admin);
+  expect(shelf).toHaveLength(3);
+  expect(groupBooks(shelf, '', 'polish', admin)[0][1].map(b => b.id)).toEqual([692, 746]);
+  expect(groupBooks(shelf, 'maly ksiaze', '')[0][1][0].author).toBe('Antoine de Saint-Exupéry');
+  expect(groupBooks(shelf, '', '', admin).flatMap(([, group]) => group)).toHaveLength(3);
 });

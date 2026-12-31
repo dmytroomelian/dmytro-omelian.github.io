@@ -48,10 +48,28 @@ function Imprint({ mark }) {
 }
 
 // Original, two-ink jacket illustrations sized to the book, including the detail view.
-function Illustration({ subject }) {
+function Illustration({ book }) {
   const lines = Array.from({ length: 15 }, (_, i) => i);
   let art;
-  switch (subject) {
+  switch (book.subject) {
+    case 'polish':
+      if (book.title === 'Czarny kot') {
+        art = <>
+          <circle cx="60" cy="31" r="26" fill="currentColor" />
+          <path fill="#181619" d="M0 72V67H38Q24 45 43 31L42 12 53 23Q59 21 64 23L76 12 74 32Q72 39 66 43Q78 50 81 67H100V72Z" />
+          <path d="M47 30 56 33Q48 37 47 30M69 30 60 33Q68 37 69 30" fill="currentColor" />
+          <path d="M44 68Q7 69 15 35Q19 24 24 33" stroke="#181619" strokeWidth="5" strokeLinecap="round" fill="none" />
+        </>;
+      } else if (book.title === 'Mały Książę') {
+        art = <>
+          <circle cx="42" cy="68" r="37" />
+          <ellipse cx="42" cy="63" rx="52" ry="8" transform="rotate(-21 42 63)" fill="none" stroke="currentColor" />
+          <path fill="currentColor" d="M75 3 77 14 88 16 77 18 75 29 73 18 62 16 73 14Z" />
+        </>;
+      } else {
+        art = lines.map(i => <path key={i} fill="none" stroke="currentColor" d={`M0 ${44 + i * 2} 32 ${7 + i * 3} 56 ${38 + i * 2} 76 ${17 + i * 3} 100 ${46 + i * 2}`} />);
+      }
+      break;
     case 'business':
       art = <>
         <circle cx="71" cy="24" r="16" fill="currentColor" />
@@ -105,6 +123,16 @@ export function fitShelves(books, width) {
     }
     const position = feature.subject === 'tech' || width < 26 ? 2 : 5;
     page.splice(books.length <= 5 ? 0 : position, 0, { book: feature, faceOut: true });
+    // On a short shelf, use spare room to show the jackets at either end.
+    if (books.length > 5 && books.length <= 12 && page.length >= 6) {
+      for (const volume of [page[0], page[page.length - 1]]) {
+        const extra = coverSpace - binding(volume.book).width;
+        if (remaining >= extra && !volume.faceOut) {
+          volume.faceOut = true;
+          remaining -= extra;
+        }
+      }
+    }
     pages.push(page);
   }
   return pages;
@@ -124,7 +152,7 @@ export function Cover({ book }) {
     <span className="book-cover" style={vars} aria-hidden="true">
       <span className="jacket-title" style={{ fontSize: size + 'cqi' }}>{title}</span>
       <span className="jacket-author">{book.author}</span>
-      <Illustration subject={book.subject} />
+      <Illustration book={book} />
     </span>
   );
 }
@@ -133,7 +161,7 @@ export default function Book({ book, faceOut, lean, onOpen, tabbable }) {
   const { style, mark, vars, width } = binding(book);
   const title = printTitle(book.title);
   const size = title.length > 38 ? 0.75 : title.length > 24 ? 0.87 : title.length > 16 ? 1 : 1.16;
-  const author = book.author.split(/,| & | and | \(/)[0].split(' ').pop();
+  const author = book.author === 'Unknown Author' ? '' : book.author.split(/,| & | and | \(/)[0].split(' ').pop();
   return (
     <button
       type="button"
