@@ -1,138 +1,260 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { getPublicBookshelf } from '../../api/siteData';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { getPublicBookshelf, getPublicReadingList } from '../../api/siteData';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/Dialog';
+import Book, { Cover, fitShelves } from './Book';
+import { groupBooks, subjects, unreadBooks } from './catalog';
 
 import './Bookshelf.css';
 
-const STATUS_ORDER = ['active', 'want_to_read', 'backlog'];
-const STATUS_LABELS = {
-  active: 'Active',
-  want_to_read: 'Want to Read',
-  backlog: 'Backlog',
-};
+function Icon({ name }) {
+  const paths = {
+    next: 'M4 12h16m-7-7 7 7-7 7',
+    previous: 'M20 12H4m7-7-7 7 7 7',
+    search: 'M17.5 10.5a7 7 0 1 0-14 0 7 7 0 1 0 14 0Zm-2 5 5 5',
+    close: 'M5 5l14 14M5 19 19 5',
+    down: 'M6 9l6 6 6-6',
+    shuffle: 'M3 6h2c6 0 7 12 13 12h3l-3-3m3 3-3 3M3 18h2c2 0 3.5-1.5 5-4m4-5c1.5-2 2.5-3 4-3h3l-3-3m3 3-3 3',
+  };
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d={paths[name]} />
+    </svg>
+  );
+}
 
-function groupByStatus(entries) {
-  const grouped = {};
+function Arrow({ name, label, ...props }) {
+  return (
+    <button type="button" className="shelf-icon" aria-label={label} {...props}>
+      <Icon name={name} />
+    </button>
+  );
+}
 
-  for (const status of STATUS_ORDER) {
-    grouped[status] = [];
+function moveFocus(event) {
+  const { key, currentTarget, target } = event;
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
+  const books = Array.from(currentTarget.querySelectorAll('.shelf-book'));
+  const index = books.indexOf(target);
+  const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: books.length - 1 }[key];
+  event.preventDefault();
+  books[next]?.focus();
+}
+
+const Row = memo(function Row({ subject, pages, count, expanded, onOpen }) {
+  const scroll = useRef(null);
+  const [position, setPosition] = useState(0);
+  const [preview, setPreview] = useState('');
+  const label = subjects[subject];
+  const volumes = useMemo(() => pages.map((page, pageIndex) => (
+    <div className="shelf-page" key={pageIndex}>
+      <div className="shelf-volumes">
+        {page.map((volume, index) => (
+          <Book key={volume.book.id} {...volume} onOpen={onOpen} tabbable={pageIndex === 0 && index === 0} />
+        ))}
+      </div>
+      <div className="shelf-board" aria-hidden="true" />
+    </div>
+  )), [pages, onOpen]);
+
+  useLayoutEffect(() => {
+    const track = scroll.current;
+    track.scrollTo?.({ left: 0, behavior: 'instant' });
+    track.querySelector('[tabindex="0"]')?.setAttribute('tabindex', '-1');
+    track.querySelector('button').tabIndex = 0;
+    setPosition(0);
+    setPreview('');
+  }, [pages, expanded]);
+
+  function page(direction) {
+    const track = scroll.current;
+    track.scrollTo({ left: (position + direction) * track.getBoundingClientRect().width });
   }
 
-  for (const entry of entries) {
-    const status = STATUS_ORDER.includes(entry.status) ? entry.status : 'backlog';
-    grouped[status].push(entry);
+  function onScroll({ currentTarget }) {
+    const next = Math.round(currentTarget.scrollLeft / currentTarget.getBoundingClientRect().width);
+    if (position === next) return;
+    setPosition(next);
+    const page = currentTarget.children[next];
+    if (page && !page.contains(document.activeElement)) {
+      currentTarget.querySelector('[tabindex="0"]')?.setAttribute('tabindex', '-1');
+      page.querySelector('button').tabIndex = 0;
+    }
   }
 
-  return STATUS_ORDER
-    .filter((status) => grouped[status].length > 0)
-    .map((status) => ({ status, label: STATUS_LABELS[status], entries: grouped[status] }));
+  function showTitle(event) {
+    setPreview(event.target.closest('button')?.getAttribute('aria-label') || '');
+  }
+
+  function focusBook(event) {
+    const track = scroll.current;
+    track.querySelector('[tabindex="0"]')?.setAttribute('tabindex', '-1');
+    event.target.tabIndex = 0;
+    showTitle(event);
+  }
+
+  return (
+    <section className="shelf-row" aria-labelledby={subject + '-heading'}>
+      <div className="shelf-heading">
+        <h2 id={subject + '-heading'}>{label}</h2>
+        <span className="shelf-quantity">{count}</span>
+        <span className="shelf-preview" aria-hidden="true">{preview}</span>
+        {!expanded && pages.length > 1 && (
+          <div className="shelf-arrows">
+            <Arrow name="previous" label={'Previous books in ' + label} disabled={position === 0} onClick={() => page(-1)} />
+            <Arrow name="next" label={'Next books in ' + label} disabled={position >= pages.length - 1} onClick={() => page(1)} />
+          </div>
+        )}
+      </div>
+      <div className={expanded ? 'shelf-stack' : 'shelf-track'} ref={scroll}
+        onScroll={onScroll}
+        onKeyDown={moveFocus} onMouseOver={showTitle} onMouseLeave={() => setPreview('')}
+        onFocus={focusBook} onBlur={() => setPreview('')}>
+        {volumes}
+      </div>
+    </section>
+  );
+});
+
+function BookDetails({ book, books, onChange, onClose, onTag, trigger }) {
+  const index = books.indexOf(book);
+  const turn = direction => onChange(books[(index + books.length + direction) % books.length]);
+  function navigate(event) {
+    if (event.key === 'ArrowRight') turn(1);
+    if (event.key === 'ArrowLeft') turn(-1);
+  }
+  return (
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent className="book-details" onKeyDown={navigate}
+        onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}>
+        <DialogClose className="shelf-icon book-close" aria-label="Close book"><Icon name="close" /></DialogClose>
+        <div className="book-display"><Cover book={book} key={book.id} /></div>
+        <div className="book-description" aria-live="polite">
+          <p className="book-subject">{subjects[book.subject]}</p>
+          <DialogTitle>{book.title}</DialogTitle>
+          <DialogDescription>{book.author}</DialogDescription>
+          <p className="book-status">
+            {{ active: 'Currently reading', want_to_read: 'Want to read', backlog: 'Backlog' }[book.status]}
+            {book.isOnline && ' · Online'}
+          </p>
+          {book.url && <a href={book.url} target="_blank" rel="noopener noreferrer">Visit book page ↗</a>}
+          {book.tags.length > 0 && (
+            <div className="book-tags">
+              {book.tags.map(tag => <button key={tag} type="button" onClick={() => onTag(tag)}>{tag}</button>)}
+            </div>
+          )}
+          {books.length > 1 && (
+            <div className="shelf-arrows">
+              <Arrow name="previous" label="Previous book" onClick={() => turn(-1)} />
+              <Arrow name="next" label="Next book" onClick={() => turn(1)} />
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function Bookshelf() {
-  const [entries, setEntries] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const filteredEntries = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return entries;
-    return entries.filter((entry) =>
-      entry.title.toLowerCase().includes(query)
-      || entry.author.toLowerCase().includes(query)
-      || (entry.tags || []).some((tag) => tag.toLowerCase().includes(query))
-    );
-  }, [entries, searchQuery]);
-  const sections = useMemo(() => groupByStatus(filteredEntries), [filteredEntries]);
+  const [books, setBooks] = useState(null);
+  const [width, setWidth] = useState(72);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState('');
+  const [subject, setSubject] = useState('');
+  const [selected, setSelected] = useState(null);
+  const trigger = useRef(null);
+  const search = useRef(null);
+  const wall = useRef(null);
 
   useEffect(() => {
-    let isActive = true;
-
-    setIsLoading(true);
-    setError('');
-
-    getPublicBookshelf()
-      .then((nextEntries) => {
-        if (isActive) {
-          setEntries(nextEntries);
-        }
+    let active = true;
+    setFailed(false);
+    Promise.all([getPublicBookshelf(), getPublicReadingList()])
+      .then(([entries, finished]) => {
+        if (active) setBooks(unreadBooks(entries, finished));
       })
-      .catch((err) => {
-        if (isActive) {
-          setError(err.message || 'Failed to load bookshelf.');
-        }
-      })
-      .finally(() => {
-        if (isActive) {
-          setIsLoading(false);
-        }
-      });
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
 
-    return () => {
-      isActive = false;
-    };
+  useLayoutEffect(() => {
+    const node = wall.current;
+    if (typeof ResizeObserver === 'undefined') return;
+    function measure() {
+      // Allow for the inset on both ends and subpixel rounding.
+      setWidth(node.clientWidth / parseFloat(getComputedStyle(node).fontSize) - 2.3);
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
   }, []);
 
+  const categories = useMemo(() => groupBooks(books || [], '', ''), [books]);
+  const rows = useMemo(() => groupBooks(books || [], query, subject).map(([key, group]) => ({
+    subject: key, count: group.length, pages: fitShelves(group, width),
+  })), [books, query, subject, width]);
+  const matches = useMemo(() => rows.flatMap(row => row.pages.flatMap(page => page.map(item => item.book))), [rows]);
+  const openBook = useCallback((book, button) => {
+    trigger.current = button;
+    setSelected(book);
+  }, []);
+
+  function filter(text, category) {
+    setQuery(text);
+    setSubject(category);
+    if (wall.current.getBoundingClientRect().top < 0) {
+      wall.current.scrollIntoView({ behavior: 'instant' });
+    }
+  }
+
+  function browseTag(tag) {
+    trigger.current = search.current;
+    setSelected(null);
+    filter('#' + tag, '');
+  }
+
   return (
-    <div className="bookshelf-container">
-      <h1 className="bookshelf-container-title">My bookshelf</h1>
-
-      {!isLoading && !error && entries.length > 0 && (
-        <div className="bookshelf-search">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by title, author, or tag..."
-            className="bookshelf-search-input"
-          />
-          {searchQuery && (
-            <span className="bookshelf-search-count">
-              {filteredEntries.length} of {entries.length}
-            </span>
-          )}
+    <div className="bookshelf-container" ref={wall}>
+      <div className="shelf-tools">
+        <div className="shelf-title">
+          <h1>My bookshelf</h1>
+          {books && <span role="status">{matches.length.toLocaleString('en-US')} {matches.length === 1 ? 'book' : 'books'}{!query && !subject && ' to read'}</span>}
         </div>
+        {books?.length > 0 && (
+          <div className="shelf-filters">
+            <div className="shelf-search">
+              <Icon name="search" />
+              <input type="search" placeholder="Search titles, authors, tags" aria-label="Search titles, authors, or tags"
+                value={query} ref={search} onChange={event => filter(event.target.value, subject)} />
+              {query && <Arrow name="close" label="Clear search" onClick={() => { filter('', subject); search.current.focus(); }} />}
+            </div>
+            <div className="shelf-select">
+              <select aria-label="Category" value={subject} onChange={event => filter(query, event.target.value)}>
+                <option value="">All categories</option>
+                {categories.map(([key]) => <option key={key} value={key}>{subjects[key]}</option>)}
+              </select>
+              <Icon name="down" />
+            </div>
+            <button className="shelf-icon shuffle" type="button" title="Pick a random book" aria-label="Pick a random book"
+              disabled={!matches.length} onClick={event => openBook(matches[Math.floor(Math.random() * matches.length)], event.currentTarget)}>
+              <Icon name="shuffle" />
+            </button>
+          </div>
+        )}
+      </div>
+      {failed ? (
+        <p className="shelf-feedback" role="alert">Couldn’t load the bookshelf and reading log. <button onClick={() => setAttempt(n => n + 1)}>Try again</button></p>
+      ) : !books ? <p className="shelf-feedback" role="status">Loading bookshelf…</p> : (
+        <>
+          {rows.map(row => <Row key={row.subject} {...row} expanded={Boolean(subject)} onOpen={openBook} />)}
+          {!books.length ? <p className="shelf-feedback">No unread books on the shelf.</p> : !matches.length && (
+            <p className="shelf-feedback">No books match. <button onClick={() => filter('', '')}>Show all books</button></p>
+          )}
+        </>
       )}
-
-      {isLoading && <p className="bookshelf-feedback">Loading bookshelf...</p>}
-      {!isLoading && error && <p className="bookshelf-feedback bookshelf-feedback-error">{error}</p>}
-
-      {!isLoading && !error && sections.map(({ status, label, entries: sectionEntries }) => (
-        <section className="bookshelf-section" key={status}>
-          <h3>{label}</h3>
-          <ul>
-            {sectionEntries.map((entry) => (
-              <li key={entry.id}>
-                <span className="bookshelf-book-title">
-                  {entry.isOnline && entry.url ? (
-                    <a href={entry.url} target="_blank" rel="noopener noreferrer">
-                      {entry.title}
-                    </a>
-                  ) : (
-                    entry.title
-                  )}
-                </span>
-                <span className="bookshelf-book-author"> &mdash; {entry.author}</span>
-                {entry.isOnline && (
-                  <span className="bookshelf-online-badge">online</span>
-                )}
-                {entry.tags.map((tag) => (
-                  <button
-                    className={`bookshelf-tag${searchQuery.trim().toLowerCase() === tag.toLowerCase() ? ' bookshelf-tag-active' : ''}`}
-                    key={tag}
-                    onClick={() => setSearchQuery((prev) => prev.trim().toLowerCase() === tag.toLowerCase() ? '' : tag)}
-                    type="button"
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-
-      {!isLoading && !error && sections.length === 0 && (
-        <p className="bookshelf-feedback">Nothing here yet.</p>
-      )}
+      {selected && <BookDetails book={selected} books={matches} onChange={setSelected}
+        onClose={() => setSelected(null)} onTag={browseTag} trigger={trigger} />}
     </div>
   );
 }

@@ -1,0 +1,160 @@
+import React from 'react';
+
+// Cloth, ink and a second printing color. Each title keeps its binding across searches.
+const inks = [
+  ['#183a64', '#fff4da', '#f4a447'], ['#dfd5b8', '#242d35', '#a02a1b'],
+  ['#9d322a', '#ffeed3', '#eab968'], ['#243d38', '#f5dfa8', '#d5af60'],
+  ['#eeae3b', '#2d2622', '#962e19'], ['#a9c6d1', '#152d47', '#245b77'],
+  ['#272522', '#f7ecd5', '#d99451'], ['#e7e2cf', '#23211d', '#204292'],
+  ['#d84921', '#fff9ea', '#20201e'], ['#274c9a', '#f8edd4', '#ffce69'],
+  ['#6f2433', '#f6dfb8', '#e0bb72'], ['#72918a', '#121f21', '#f6e5bd'],
+  ['#fff1d2', '#1c201d', '#ad3219'], ['#443b54', '#f3e4bd', '#dfa8a0'],
+  ['#235d65', '#fff4df', '#ebb766'], ['#cca187', '#301e1c', '#7a2b17'],
+];
+const bindings = ['folio', 'block', 'classic', 'stripe', 'paper', 'modern', 'panel', 'type'];
+
+function binding(book) {
+  let seed = 0;
+  for (const letter of book.title + book.author) {
+    seed = (Math.imul(seed, 31) + letter.charCodeAt(0)) >>> 0;
+  }
+  const color = book.title === 'Founders at Work' ? 8
+    : book.title === 'The Infinity Machine' ? 0 : seed % inks.length;
+  const [cloth, ink, print] = inks[color];
+  const style = bindings[(seed >>> 8) % bindings.length];
+  const height = 13.8 + ((seed >>> 12) % 33) / 10;
+  const characters = printTitle(book.title).length;
+  const minimum = characters > 43 ? 3.6 : characters > 26 ? 3.05 : 2.15;
+  const width = Math.max(minimum, 2.15 + ((seed >>> 20) % 14) / 10);
+  return {
+    style, width, height,
+    mark: (seed >>> 6) % 5,
+    vars: { '--cloth': cloth, '--ink-color': ink, '--print': print, '--height': height + 'em', '--width': width + 'em' },
+  };
+}
+
+function Imprint({ mark }) {
+  return (
+    <svg className="binding-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+      {[
+        <path d="M2 19 12 3l10 16H2Zm5 0 5-8 5 8" />,
+        <g><circle cx="9" cy="12" r="6.5" /><circle cx="15" cy="12" r="6.5" /></g>,
+        <path d="M3 4v15l9 2 9-2V4l-9 2-9-2Zm9 2v15M7 7v10m10-10v10" />,
+        <path d="M12 1v22M1 12h22M4 4l16 16M4 20 20 4M2 8l20 8M8 2l8 20M2 16l20-8M8 22l8-20" />,
+        <path d="M12 1 21 12 12 23 3 12Zm0 5v12l5-6Z" fill="currentColor" fillRule="evenodd" />,
+      ][mark]}
+    </svg>
+  );
+}
+
+// Original, two-ink jacket illustrations sized to the book, including the detail view.
+function Illustration({ subject }) {
+  const lines = Array.from({ length: 15 }, (_, i) => i);
+  let art;
+  switch (subject) {
+    case 'business':
+      art = <>
+        <circle cx="71" cy="24" r="16" fill="currentColor" />
+        {lines.slice(0, 9).map(i => (
+          <path key={i} d={`M${i * 10 - 6} 75v${-11 - i * 6}l8 -4v${15 + i * 6}Z`} />
+        ))}
+      </>;
+      break;
+    case 'tech':
+      art = lines.map(i => <ellipse key={i} cx="50" cy="36" rx="41" ry="15" transform={`rotate(${i * 12} 50 36)`} fill="none" stroke="currentColor" strokeWidth=".65" />);
+      break;
+    case 'lives':
+    case 'fiction':
+      art = <>
+        <circle cx="65" cy="26" r="19" fill="currentColor" />
+        {lines.map(i => <path key={i} d={`M0 ${21 + i * 4}q22 -10 48 6t52 -7`} fill="none" stroke="var(--print)" strokeWidth="2.8" />)}
+      </>;
+      break;
+    case 'science':
+    case 'mind':
+      art = lines.map(i => <circle key={i} cx={24 + i * 3.6} cy="36" r={9 + i * 1.65} stroke="currentColor" fill="none" strokeWidth="1" />);
+      break;
+    default:
+      art = lines.map(i => <rect key={i} x="20" y="6" width="60" height="60" transform={`rotate(${i * 6} 50 36) scale(${1 - i / 45})`} fill="none" stroke="currentColor" strokeWidth="1" />);
+  }
+  return <svg className="jacket-print" viewBox="0 0 100 72" fill="var(--print)">{art}</svg>;
+}
+
+// The same em measurements drive both page breaks and printed bindings.
+const coverWidth = 11.5;
+const coverSpace = coverWidth + .64;
+const tilt = .12;
+
+export function fitShelves(books, width) {
+  const pages = [];
+  let index = 0;
+  while (index < books.length) {
+    const feature = books[index++];
+    const page = [];
+    let remaining = width - coverSpace;
+    while (index < books.length) {
+      const book = books[index];
+      const { width: thickness, height } = binding(book);
+      const faceOut = books.length <= 5;
+      const lean = page.length === 11;
+      const space = faceOut ? coverSpace : thickness + (lean ? height * tilt : 0);
+      if (space > remaining) break;
+      page.push({ book, faceOut, lean });
+      remaining -= space;
+      index++;
+    }
+    const position = feature.subject === 'tech' || width < 26 ? 2 : 5;
+    page.splice(books.length <= 5 ? 0 : position, 0, { book: feature, faceOut: true });
+    pages.push(page);
+  }
+  return pages;
+}
+
+function printTitle(title) {
+  // Keep subtitles and edition notes in the full, accessible title.
+  return title.replace(/^🚀\s*/, '').split(/:| \/ |; or,| \(with bonus| \(Little Books/)[0];
+}
+
+export function Cover({ book }) {
+  const { vars } = binding(book);
+  const title = printTitle(book.title);
+  const longestWord = Math.max(...title.split(/\s/).map(word => word.length));
+  const size = Math.max(7, Math.min(17, 65 / Math.sqrt(title.length), 200 / longestWord));
+  return (
+    <span className="book-cover" style={vars} aria-hidden="true">
+      <span className="jacket-title" style={{ fontSize: size + 'cqi' }}>{title}</span>
+      <span className="jacket-author">{book.author}</span>
+      <Illustration subject={book.subject} />
+    </span>
+  );
+}
+
+export default function Book({ book, faceOut, lean, onOpen, tabbable }) {
+  const { style, mark, vars, width } = binding(book);
+  const title = printTitle(book.title);
+  const size = title.length > 38 ? 0.75 : title.length > 24 ? 0.87 : title.length > 16 ? 1 : 1.16;
+  const author = book.author.split(/,| & | and | \(/)[0].split(' ').pop();
+  return (
+    <button
+      type="button"
+      tabIndex={tabbable ? 0 : -1}
+      className={`shelf-book${faceOut ? ' face-out' : lean ? ' leaning' : ''}`}
+      aria-label={book.title + ' by ' + book.author}
+      style={{
+        ...vars,
+        '--letter-size': Math.min(size, (width - .24) / 2) + 'em',
+        flexBasis: faceOut ? coverWidth + 'em' : vars['--width'],
+        marginRight: lean ? 'calc(var(--height) * ' + tilt + ')' : undefined,
+      }}
+      onClick={event => onOpen(book, event.currentTarget)}
+    >
+      {faceOut ? <Cover book={book} /> : (
+        <span className={`book-spine binding-${style}`} aria-hidden="true">
+          <span className="spine-author">{author}</span>
+          <span className="spine-title">{title}</span>
+          <Imprint mark={mark} />
+        </span>
+      )}
+    </button>
+  );
+}
