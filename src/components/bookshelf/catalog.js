@@ -47,7 +47,7 @@ export function searchable(text) {
     .replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-function bookKey(title, author) {
+export function bookKey(title, author) {
   return [title, author.replace(/\band\b/gi, '&')].map(value => searchable(value).replaceAll(' ', '')).join('|');
 }
 

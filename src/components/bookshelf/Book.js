@@ -1,4 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { bookKey } from './catalog';
+import covers from './covers.json';
+
+// Match editions by the same title and author as the wall, including duplicate imports.
+function coverUrl(book) {
+  const id = covers[bookKey(book.title, book.author)];
+  if (!id) return null;
+  return id.startsWith('ol-')
+    ? `https://covers.openlibrary.org/b/id/${id.slice(3)}-M.jpg?default=false`
+    : `/images/books/covers/${id}.webp`;
+}
 
 // Cloth, ink and a second printing color. Each title keeps its binding across searches.
 const inks = [
@@ -101,32 +112,40 @@ function Illustration({ book }) {
 // The same em measurements drive both page breaks and printed bindings.
 const coverWidth = 11.5;
 const coverSpace = coverWidth + .64;
-const tilt = .12;
+// A whole run leans together. Reserve its top overhang once, then just the
+// horizontal distance between parallel spines. The tallest binding is 17em.
+const lean = 10;
+const radians = lean * Math.PI / 180;
+const overhang = 17 * Math.sin(radians);
+const spineSpace = thickness => thickness / Math.cos(radians);
 
 export function fitShelves(books, width) {
   const pages = [];
   let index = 0;
   while (index < books.length) {
-    const feature = books[index++];
+    let feature = books[index++];
+    // Keep one continuous run beside the jacket on narrow shelves.
+    const position = width < 32 ? Infinity : feature.subject === 'tech' ? 2 : 5;
     const page = [];
     let remaining = width - coverSpace;
     while (index < books.length) {
-      const book = books[index];
-      const { width: thickness, height } = binding(book);
+      let book = books[index];
       const faceOut = books.length <= 5;
-      const lean = page.length === 11;
-      const space = faceOut ? coverSpace : thickness + (lean ? height * tilt : 0);
+      const promote = !faceOut && !coverUrl(feature) && coverUrl(book);
+      const thickness = binding(promote ? feature : book).width;
+      const startsRun = page.length === 0 || page.length === position;
+      const space = faceOut ? coverSpace : spineSpace(thickness) + (startsRun ? overhang : 0);
       if (space > remaining) break;
-      page.push({ book, faceOut, lean });
+      if (promote) [feature, book] = [book, feature];
+      page.push({ book, faceOut });
       remaining -= space;
       index++;
     }
-    const position = feature.subject === 'tech' || width < 26 ? 2 : 5;
     page.splice(books.length <= 5 ? 0 : position, 0, { book: feature, faceOut: true });
     // On a short shelf, use spare room to show the jackets at either end.
     if (books.length > 5 && books.length <= 12 && page.length >= 6) {
       for (const volume of [page[0], page[page.length - 1]]) {
-        const extra = coverSpace - binding(volume.book).width;
+        const extra = coverSpace - spineSpace(binding(volume.book).width);
         if (remaining >= extra && !volume.faceOut) {
           volume.faceOut = true;
           remaining -= extra;
@@ -145,34 +164,47 @@ function printTitle(title) {
 
 export function Cover({ book }) {
   const { vars } = binding(book);
+  const url = coverUrl(book);
+  const [ratio, setRatio] = useState(null);
   const title = printTitle(book.title);
   const longestWord = Math.max(...title.split(/\s/).map(word => word.length));
   const size = Math.max(7, Math.min(17, 65 / Math.sqrt(title.length), 200 / longestWord));
   return (
-    <span className="book-cover" style={vars} aria-hidden="true">
-      <span className="jacket-title" style={{ fontSize: size + 'cqi' }}>{title}</span>
-      <span className="jacket-author">{book.author}</span>
-      <Illustration book={book} />
+    <span className={ratio ? 'book-cover printed' : 'book-cover'} style={{ ...vars, '--ratio': ratio }} aria-hidden="true">
+      {!ratio && <>
+        <span className="jacket-title" style={{ fontSize: size + 'cqi' }}>{title}</span>
+        <span className="jacket-author">{book.author}</span>
+        <Illustration book={book} />
+      </>}
+      {url && ratio !== 0 && (
+        <img alt="" src={url} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+          onLoad={({ currentTarget: image }) => setRatio(image.naturalWidth > 1 ? image.naturalWidth / image.naturalHeight : 0)}
+          onError={() => setRatio(0)} />
+      )}
     </span>
   );
 }
 
-export default function Book({ book, faceOut, lean, onOpen, tabbable }) {
+export default function Book({ book, faceOut, onOpen, tabbable }) {
   const { style, mark, vars, width } = binding(book);
   const title = printTitle(book.title);
-  const size = title.length > 38 ? 0.75 : title.length > 24 ? 0.87 : title.length > 16 ? 1 : 1.16;
+  const size = title.length > 38 ? 0.75 : title.length > 24 ? 0.87 : title.length > 16 ? .96 : 1.16;
   const author = book.author === 'Unknown Author' ? '' : book.author.split(/,| & | and | \(/)[0].split(' ').pop();
   return (
     <button
       type="button"
       tabIndex={tabbable ? 0 : -1}
-      className={`shelf-book${faceOut ? ' face-out' : lean ? ' leaning' : ''}`}
+      className={`shelf-book${faceOut ? ' face-out' : ' leaning'}`}
       aria-label={book.title + ' by ' + book.author}
       style={{
         ...vars,
         '--letter-size': Math.min(size, (width - .24) / 2) + 'em',
         flexBasis: faceOut ? coverWidth + 'em' : vars['--width'],
-        marginRight: lean ? 'calc(var(--height) * ' + tilt + ')' : undefined,
+        ...(!faceOut && {
+          '--lean': -lean + 'deg',
+          '--overhang': overhang + 'em',
+          marginRight: spineSpace(width) - width + 'em',
+        }),
       }}
       onClick={event => onOpen(book, event.currentTarget)}
     >

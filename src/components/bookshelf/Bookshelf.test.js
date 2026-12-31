@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { getAdminBookshelf, getPublicBookshelf, getPublicReadingList, updateAdminBookshelfEntry } from '../../api/siteData';
-import { fitShelves } from './Book';
+import Book, { Cover, fitShelves } from './Book';
 import Bookshelf from './Bookshelf';
 
 jest.mock('../../api/siteData', () => ({
@@ -50,6 +50,46 @@ test.each([20, 27, 72, 94])('every book fits on exactly one page at %i em', widt
   const pages = fitShelves(library, width);
   expect(pages.every(page => page.some(item => item.faceOut))).toBe(true);
   expect(pages.flat().map(({ book }) => book.id).sort((a, b) => a - b)).toEqual(library.map(book => book.id));
+  const { container } = render(
+    <>
+      {pages.map((page, index) => (
+        <div key={index}>{page.map(item => <Book {...item} key={item.book.id} />)}</div>
+      ))}
+    </>
+  );
+  for (const row of container.children) {
+    let used = 0;
+    let previousSpine = false;
+    for (const button of row.children) {
+      const spine = button.classList.contains('leaning');
+      if (spine) {
+        const angle = parseFloat(button.style.getPropertyValue('--lean')) * Math.PI / 180;
+        expect(angle).toBeLessThan(0);
+        if (!previousSpine) used += 17 * Math.sin(-angle);
+        used += parseFloat(button.style.flexBasis) / Math.cos(angle);
+      } else {
+        used += parseFloat(button.style.flexBasis) + .64;
+      }
+      previousSpine = spine;
+    }
+    expect(used).toBeLessThanOrEqual(width);
+  }
+});
+
+test('a cover follows its title and author, with an illustrated fallback if unavailable', () => {
+  const book = { title: 'No Filter: The Inside Story of Instagram', author: 'Sarah Frier' };
+  const { container, rerender } = render(<Cover book={{ ...book, author: 'Someone else' }} />);
+  expect(container.querySelector('img')).toBeNull();
+  rerender(<Cover book={book} />);
+  const image = container.querySelector('img');
+  expect(image).toHaveAttribute('src', '/images/books/covers/113.webp');
+  Object.defineProperties(image, { naturalWidth: { value: 200 }, naturalHeight: { value: 300 } });
+  fireEvent.load(image);
+  expect(container.querySelector('.jacket-title')).toBeNull();
+  expect(image.parentElement).toHaveClass('printed');
+  fireEvent.error(image);
+  expect(container.querySelector('img')).toBeNull();
+  expect(screen.getByText('No Filter')).toBeVisible();
 });
 
 test('the public deep link only shows Polish books and never exposes status controls', async () => {
