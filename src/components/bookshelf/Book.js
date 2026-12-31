@@ -33,12 +33,15 @@ function binding(book) {
     : book.title === 'The Infinity Machine' ? 0 : seed % inks.length;
   const [cloth, ink, print] = inks[color];
   const style = bindings[(seed >>> 8) % bindings.length];
-  const height = 13.8 + ((seed >>> 12) % 33) / 10;
+  const author = book.author === 'Unknown Author' ? '' : book.author.split(/,| & | and | \(/)[0].split(' ').pop();
   const characters = printTitle(book.title).length;
-  const minimum = characters > 43 ? 3.6 : characters > 26 ? 3.05 : 2.15;
+  // Give longer bylines room without squeezing the title off the binding.
+  const tall = characters > 20 && author.length > 9;
+  const height = Math.max(tall ? 16.7 : 0, 13.8 + ((seed >>> 12) % 33) / 10);
+  const minimum = characters > 60 ? 4.05 : characters > 43 ? 3.6 : characters > 26 ? 3.05 : 2.15;
   const width = Math.max(minimum, 2.15 + ((seed >>> 20) % 14) / 10);
   return {
-    style, width, height,
+    style, width, height, author,
     mark: (seed >>> 6) % 5,
     vars: { '--cloth': cloth, '--ink-color': ink, '--print': print, '--height': height + 'em', '--width': width + 'em' },
   };
@@ -111,46 +114,78 @@ function Illustration({ book }) {
 
 // The same em measurements drive both page breaks and printed bindings.
 const coverWidth = 11.5;
-const coverSpace = coverWidth + .64;
-// A whole run leans together. Reserve its top overhang once, then just the
-// horizontal distance between parallel spines. The tallest binding is 17em.
-const lean = 10;
-const radians = lean * Math.PI / 180;
-const overhang = 17 * Math.sin(radians);
-const spineSpace = thickness => thickness / Math.cos(radians);
+const coverSpace = coverWidth + .44;
+
+// Each run starts with an upright support. A spine rests against its left
+// neighbor until the next upright book starts a new group.
+function placeSpine(book, previous) {
+  const { width, height, mark } = binding(book);
+  let lean = 0;
+  if (previous && previous.lean < 5) {
+    // Bindings in a leaning group are nearly parallel. Use the stable
+    // variation of each binding so the arrangement survives a re-render.
+    if (previous.lean) lean = previous.lean + .45 + mark * .28;
+    else if (mark >= 2) lean = 1.8 + mark * .4;
+  }
+  const angle = lean * Math.PI / 180;
+  const slope = Math.tan(angle);
+  const top = height * Math.cos(angle);
+  let gap = 0;
+  if (previous) {
+    // Compare the two edges at their highest shared point of contact.
+    // When a run ends, the upright book touches the lower corner instead.
+    gap = lean
+      ? previous.projection + Math.min(previous.top, top) * (slope - previous.slope)
+      : previous.base - previous.width;
+  }
+  return {
+    book, faceOut: false, lean, width, gap, slope,
+    top: top + width * Math.sin(angle),
+    base: width * Math.cos(angle),
+    projection: width / Math.cos(angle) - width,
+  };
+}
+
+// Repack a short row when an end book turns to face the reader.
+function showCover(page, index, width) {
+  const result = [];
+  let used = 0;
+  for (const volume of page) {
+    const previous = result[result.length - 1];
+    const next = volume.faceOut || result.length === index
+      ? { book: volume.book, faceOut: true }
+      : placeSpine(volume.book, previous?.faceOut ? null : previous);
+    used += next.faceOut ? coverSpace : next.width + next.gap;
+    result.push(next);
+  }
+  return used <= width ? result : page;
+}
 
 export function fitShelves(books, width) {
   const pages = [];
   let index = 0;
   while (index < books.length) {
     let feature = books[index++];
-    // Keep one continuous run beside the jacket on narrow shelves.
     const position = width < 32 ? Infinity : feature.subject === 'tech' ? 2 : 5;
-    const page = [];
+    let page = [];
     let remaining = width - coverSpace;
     while (index < books.length) {
-      let book = books[index];
+      const book = books[index];
       const faceOut = books.length <= 5;
       const promote = !faceOut && !coverUrl(feature) && coverUrl(book);
-      const thickness = binding(promote ? feature : book).width;
-      const startsRun = page.length === 0 || page.length === position;
-      const space = faceOut ? coverSpace : spineSpace(thickness) + (startsRun ? overhang : 0);
+      const previous = page.length === position ? null : page[page.length - 1];
+      const volume = faceOut ? { book, faceOut } : placeSpine(promote ? feature : book, previous);
+      const space = faceOut ? coverSpace : volume.width + volume.gap;
       if (space > remaining) break;
-      if (promote) [feature, book] = [book, feature];
-      page.push({ book, faceOut });
+      if (promote) feature = book;
+      page.push(volume);
       remaining -= space;
       index++;
     }
     page.splice(books.length <= 5 ? 0 : position, 0, { book: feature, faceOut: true });
-    // On a short shelf, use spare room to show the jackets at either end.
     if (books.length > 5 && books.length <= 12 && page.length >= 6) {
-      for (const volume of [page[0], page[page.length - 1]]) {
-        const extra = coverSpace - spineSpace(binding(volume.book).width);
-        if (remaining >= extra && !volume.faceOut) {
-          volume.faceOut = true;
-          remaining -= extra;
-        }
-      }
+      page = showCover(page, 0, width);
+      page = showCover(page, page.length - 1, width);
     }
     pages.push(page);
   }
@@ -185,11 +220,11 @@ export function Cover({ book }) {
   );
 }
 
-export default function Book({ book, faceOut, onOpen, tabbable }) {
-  const { style, mark, vars, width } = binding(book);
+export default function Book({ book, faceOut, lean, gap, onOpen, tabbable }) {
+  const { style, mark, vars, width, height, author } = binding(book);
   const title = printTitle(book.title);
   const size = title.length > 38 ? 0.75 : title.length > 24 ? 0.87 : title.length > 16 ? .96 : 1.16;
-  const author = book.author === 'Unknown Author' ? '' : book.author.split(/,| & | and | \(/)[0].split(' ').pop();
+  const authorSpace = (height - 1.74) * (style === 'panel' ? .21 : .26);
   return (
     <button
       type="button"
@@ -199,11 +234,11 @@ export default function Book({ book, faceOut, onOpen, tabbable }) {
       style={{
         ...vars,
         '--letter-size': Math.min(size, (width - .24) / 2) + 'em',
-        flexBasis: faceOut ? coverWidth + 'em' : vars['--width'],
-        ...(!faceOut && {
+        flexBasis: faceOut ? 'auto' : vars['--width'],
+        ...(faceOut ? { '--cover-width': coverWidth + 'em' } : {
+          '--author-size': Math.max(.52, authorSpace / (.62 * Math.max(1, author.length))) + 'em',
           '--lean': -lean + 'deg',
-          '--overhang': overhang + 'em',
-          marginRight: spineSpace(width) - width + 'em',
+          marginLeft: gap + 'em',
         }),
       }}
       onClick={event => onOpen(book, event.currentTarget)}

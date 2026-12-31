@@ -48,8 +48,8 @@ test('a failed reading log never flashes finished books and retry restores the w
   expect(screen.getByText('2 books to read')).toBeVisible();
 });
 
-test.each([20, 27, 72, 94])('every book fits on exactly one page at %i em', width => {
-  const library = Array.from({ length: 117 }, (_, id) => ({ ...books[id % 3], id }));
+test.each([[20, 117], [27, 117], [52, 12], [72, 117], [94, 9]])('spines fit and have support at %i em', (width, count) => {
+  const library = Array.from({ length: count }, (_, id) => ({ ...books[id % 3], id }));
   const pages = fitShelves(library, width);
   expect(pages.every(page => page.some(item => item.faceOut))).toBe(true);
   expect(pages.flat().map(({ book }) => book.id).sort((a, b) => a - b)).toEqual(library.map(book => book.id));
@@ -60,20 +60,39 @@ test.each([20, 27, 72, 94])('every book fits on exactly one page at %i em', widt
       ))}
     </>
   );
+  if (width >= 52) expect(pages.flat().some(item => item.lean > 0)).toBe(true);
   for (const row of container.children) {
     let used = 0;
-    let previousSpine = false;
+    let previous = null;
     for (const button of row.children) {
-      const spine = button.classList.contains('leaning');
-      if (spine) {
-        const angle = parseFloat(button.style.getPropertyValue('--lean')) * Math.PI / 180;
-        expect(angle).toBeLessThan(0);
-        if (!previousSpine) used += 17 * Math.sin(-angle);
-        used += parseFloat(button.style.flexBasis) / Math.cos(angle);
-      } else {
-        used += parseFloat(button.style.flexBasis) + .64;
+      if (button.classList.contains('face-out')) {
+        used += parseFloat(button.style.getPropertyValue('--cover-width')) + .44;
+        previous = null;
+        continue;
       }
-      previousSpine = spine;
+
+      const thickness = parseFloat(button.style.flexBasis);
+      const height = parseFloat(button.style.getPropertyValue('--height'));
+      const angle = -parseFloat(button.style.getPropertyValue('--lean')) * Math.PI / 180;
+      const base = used + parseFloat(button.style.marginLeft);
+      expect(angle).toBeGreaterThanOrEqual(0);
+      expect(angle).toBeLessThan(.12);
+      if (previous) {
+        // At least one end of the shared edge touches, and neither crosses.
+        const separation = y => base - y * Math.tan(angle) - previous.rightAt(y);
+        const bottom = separation(previous.bottom);
+        const top = separation(Math.min(previous.top, height * Math.cos(angle)));
+        expect(Math.min(top, bottom)).toBeCloseTo(0, 5);
+      } else {
+        expect(angle).toBeCloseTo(0);
+      }
+      const bottom = thickness * Math.sin(angle);
+      previous = {
+        bottom,
+        top: bottom + height * Math.cos(angle),
+        rightAt: y => base + thickness * Math.cos(angle) - (y - bottom) * Math.tan(angle),
+      };
+      used = base + thickness;
     }
     expect(used).toBeLessThanOrEqual(width);
   }

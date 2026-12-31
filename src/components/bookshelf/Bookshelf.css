@@ -196,7 +196,11 @@
   top: -1.15em;
   bottom: 100%;
   clip-path: polygon(1.8% 0, 98.2% 0, 100% 100%, 0 100%);
-  background: linear-gradient(#9d7954, #caa880 42%, #ead1ac);
+  background:
+    linear-gradient(#63442e80, #966d4140 48%, #f8ddb53d),
+    url('./grain.svg') center / 400px 68px,
+    linear-gradient(#b89975, #e7c699);
+  background-blend-mode: normal, soft-light, normal;
 }
 
 .shelf-board::after {
@@ -230,20 +234,21 @@
 }
 
 .shelf-book::before {
-  inset: 4% 0 0;
-  box-shadow: .8em .12em .5em #392f245e, 1.7em -.1em 1.25em #4237213d;
-  background: #3b2e252b;
+  inset: 2% 0 0;
+  box-shadow: .32em .08em .28em #392f244f, .95em .05em .94em #42372138;
+  background: #3b2e251a;
   border-radius: inherit;
   z-index: -1;
 }
 
 .shelf-book::after {
-  height: .38em;
-  bottom: -.12em;
-  left: -3%;
-  right: -4%;
-  background: #312216a3;
-  filter: blur(2px);
+  height: .25em;
+  bottom: -.1em;
+  left: -.06em;
+  right: -.16em;
+  background: #39200ed4;
+  box-shadow: .12em -.06em .28em #36241785;
+  filter: blur(.08em);
   z-index: -1;
 }
 
@@ -252,16 +257,28 @@
   transform-origin: left bottom;
 }
 
-.shelf-book.leaning:first-child, .face-out + .leaning { margin-left: var(--overhang); }
+.shelf-book.leaning::after {
+  transform: rotate(calc(-1 * var(--lean)));
+  transform-origin: left center;
+  background: linear-gradient(90deg, #271606c9, #38221077);
+}
 
 .shelf-book.face-out {
   display: flex;
   align-items: flex-end;
-  justify-content: center;
-  height: 17em;
-  margin: 0 .32em;
+  height: auto;
+  margin: 0 .32em 0 .12em;
 }
 
+/* A narrow page block between the two boards, just behind the front cover. */
+.shelf-book.face-out::before {
+  inset: .12em -.26em .04em .15em;
+  border-right: .09em solid #504639;
+  background:
+    repeating-linear-gradient(90deg, #735f4824 0 1px, transparent 1px 2px),
+    linear-gradient(#aa977e, #eadfca 3%, #d4c5ae 96%, #90806b);
+  box-shadow: .18em .08em .18em #23190c59, .7em 0 1em #33251245;
+}
 
 .shelf-book:focus-visible { outline-offset: 1px; z-index: 3; }
 
@@ -309,8 +326,9 @@
 
 .book-spine::after {
   background:
-    linear-gradient(90deg, #0008, #0002 4%, #fff4 10%, #fff1 19%, transparent 32%, #0001 68%, #0002 83%, #0005 95%, #0009),
-    linear-gradient(180deg, #fff4, transparent 1%, transparent 86%, #0001 99%, #0004);
+    linear-gradient(90deg, #100a0499, #170f0726 4%, #fff4 10%, #fff1 19%, transparent 32%, #0001 68%, #0002 83%, #0005 95%, #120c06a6),
+    linear-gradient(#fffb 0, #fff2 .1em, transparent .28em, transparent 89%, #3e251422 97%, #2312088c);
+  box-shadow: inset 0 -.08em .12em #24170d55;
 }
 
 .spine-title {
@@ -325,12 +343,9 @@
 }
 
 .spine-author {
-  max-height: 24%;
-  font: 500 .66em/1 var(--font-sans);
-  letter-spacing: .025em;
+  font: 500 min(.66em, var(--author-size))/1 var(--font-sans);
+  letter-spacing: .01em;
   white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
   flex-shrink: 0;
 }
 
@@ -340,14 +355,19 @@
 .binding-modern .spine-title { font-weight: 500; letter-spacing: -.055em; }
 .binding-paper .spine-title { font-style: italic; font-weight: 400; }
 .binding-folio .spine-title { font-weight: 400; }
-.binding-paper .spine-author, .binding-classic .spine-author { font: italic .79em/1 var(--font-serif); }
+.binding-paper .spine-author, .binding-classic .spine-author { font: italic min(.79em, var(--author-size))/1 var(--font-serif); }
 .binding-type .spine-title { font-family: 'Courier New', monospace; font-size: calc(var(--letter-size) * .78); }
 .binding-classic .spine-title { font-size: calc(var(--letter-size) * .84); }
 .binding-classic { padding-block: .13em; outline: 1px solid var(--print); outline-offset: -6px; }
 .binding-classic .binding-mark, .binding-folio .binding-mark { color: var(--print); }
 .binding-panel { background: linear-gradient(to bottom, var(--cloth) 0 26%, #f2e6cd 26% 82%, var(--cloth) 82%); }
+.binding-panel .spine-author {
+  /* Extend the cloth band to just below a long surname. */
+  background: var(--cloth);
+  box-shadow: 0 0 0 4em var(--cloth);
+  clip-path: inset(0 -4em -.35em);
+}
 .binding-panel .spine-title { color: #282321; max-height: 58%; font-size: calc(var(--letter-size) * .88); }
-.binding-panel .spine-author { max-height: 21%; }
 .binding-stripe { background: linear-gradient(to top, var(--print) 0 16%, var(--cloth) 16%); gap: .4em; }
 .binding-stripe .spine-title { font-size: calc(var(--letter-size) * .89); }
 .binding-stripe .binding-mark { color: var(--cloth); margin-top: .7em; }
@@ -390,15 +410,18 @@
 .book-cover.printed img { opacity: 1; }
 .book-cover.printed::before { opacity: .17; }
 
-.face-out:has(.printed)::before,
-.face-out:has(.printed)::after { display: none; }
+.face-out .book-cover {
+  flex: none;
+  width: var(--cover-width);
+  height: 17em;
+  box-shadow: 1px 1px 1px #0006, .1em 0 .12em #28180855;
+}
 
 .face-out .book-cover.printed {
-  width: min(100%, 17em * var(--ratio));
+  width: min(var(--cover-width), 17em * var(--ratio));
   height: auto;
   aspect-ratio: var(--ratio);
   padding: 0;
-  box-shadow: 1px 2px 2px #0006, .65em .12em .5em #392f245e, 1.4em 0 1.25em #4237213d;
 }
 
 .jacket-title {
