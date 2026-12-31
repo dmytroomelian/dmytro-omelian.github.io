@@ -80,9 +80,9 @@ function extractLiteral(source, startMarker, endMarker, label) {
   return source.slice(literalStart, endIndex).trim();
 }
 
-function evaluateLiteral(literal, label) {
+function evaluateLiteral(literal, label, bindings) {
   try {
-    return vm.runInNewContext(`(${literal})`, Object.create(null), {
+    return vm.runInNewContext(`(${literal})`, Object.assign(Object.create(null), bindings), {
       timeout: 1000,
     });
   } catch (error) {
@@ -90,10 +90,10 @@ function evaluateLiteral(literal, label) {
   }
 }
 
-async function parseArrayFromSource(filePath, startMarker, endMarker, label) {
+async function parseArrayFromSource(filePath, startMarker, endMarker, label, bindings) {
   const source = await readCachedFile(filePath);
   const literal = extractLiteral(source, startMarker, endMarker, label);
-  const value = evaluateLiteral(literal, label);
+  const value = evaluateLiteral(literal, label, bindings);
 
   if (!Array.isArray(value)) {
     throw new Error(`[site-content] Parsed ${label}, but it was not an array.`);
@@ -235,12 +235,15 @@ async function getBlogPosts() {
 }
 
 async function getExperienceContent() {
+  // The experience array refers to the same two imports as the React page.
+  const { aiSdrUrl, founderProducts } = require('../src/data/experience');
   const [experiences, internships] = await Promise.all([
     parseArrayFromSource(
       SOURCE_FILES.experience,
       'const experiences = ',
       ';\n\n    const internships = [',
       'experience entries',
+      { aiSdrUrl, founderProducts },
     ),
     parseArrayFromSource(
       SOURCE_FILES.experience,

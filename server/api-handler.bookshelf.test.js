@@ -53,4 +53,18 @@ test('only admins can read or change shelf status', async (t) => {
   assert.equal(entry.status, 'want_to_read');
   assert.equal(entry.internalNotes, 'personal note');
   assert.deepEqual(await (await request('bookshelf')).json(), before);
+
+  // Use real site content as well as the database stand-in. A page parser
+  // error must not silently replace a successful privacy check with an error.
+  for (const [name, args] of [['get_bookshelf', {}], ['search_site_content', { query: 'Myśli' }]]) {
+    const response = await request('mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    });
+    const { result } = await response.json();
+    assert.ok(result && !result.isError, JSON.stringify(result));
+    assert.match(JSON.stringify(result), /Myśli/);
+    assert.doesNotMatch(JSON.stringify(result), /want_to_read|personal note/);
+  }
 });

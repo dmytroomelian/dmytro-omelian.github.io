@@ -1047,6 +1047,12 @@ async function getStaticContext() {
 }
 
 async function readResource(uri, headers) {
+  if (uri === `${RESOURCE_SCHEME}://bookshelf`) {
+    const includeStatus = hasPrivateMcpAccess(headers);
+    const allEntries = await getBookshelfEntries({ includeStatus });
+    return createTextResource(uri, renderBookshelfMarkdown(allEntries, { includeStatus }));
+  }
+
   const staticContext = await getStaticContext();
 
   if (uri === `${RESOURCE_SCHEME}://rules`) {
@@ -1087,12 +1093,6 @@ async function readResource(uri, headers) {
         commentCounts: staticContext.commentCounts,
       }),
     );
-  }
-
-  if (uri === `${RESOURCE_SCHEME}://bookshelf`) {
-    const includeStatus = hasPrivateMcpAccess(headers);
-    const allEntries = await getBookshelfEntries({ includeStatus });
-    return createTextResource(uri, renderBookshelfMarkdown(allEntries, { includeStatus }));
   }
 
   let parsedUri;
@@ -1911,6 +1911,75 @@ async function callTool(name, args = {}, context = {}) {
     return updateReadingListBook(args, context);
   }
 
+  if (name === 'get_bookshelf') {
+    const limit = normalizeLimit(args.limit, 100, { min: 1, max: 500 });
+    const statusFilter = args.status || null;
+    const tagFilter = args.tag ? String(args.tag).trim().toLowerCase() : null;
+    const includePrivateNotes = normalizeBoolean(args.includePrivateNotes, false);
+
+    if (includePrivateNotes || statusFilter) {
+      ensurePrivateMcpAccess(context.headers);
+    }
+
+    const includeStatus = hasPrivateMcpAccess(context.headers);
+    let allEntries = await getBookshelfEntries({ includeStatus, includeInternalNotes: includePrivateNotes });
+
+    if (statusFilter) {
+      allEntries = allEntries.filter((e) => e.status === statusFilter);
+    }
+
+    if (tagFilter) {
+      allEntries = allEntries.filter((e) =>
+        (e.tags || []).some((t) => t.toLowerCase() === tagFilter)
+      );
+    }
+
+    const entries = allEntries.slice(0, limit);
+
+    return createToolResult({
+      text: renderBookshelfMarkdown(entries, { statusFilter, tagFilter, includeStatus, includePrivateNotes }),
+      structuredContent: {
+        totalCount: allEntries.length,
+        returnedCount: entries.length,
+        ...(includeStatus ? { statusFilter } : {}),
+        tagFilter,
+        includePrivateNotes,
+        entries: entries.map((e) => ({
+          id: e.id,
+          title: e.title,
+          author: e.author,
+          ...(includeStatus ? { status: e.status } : {}),
+          isOnline: e.isOnline,
+          tags: e.tags || [],
+          ...(includePrivateNotes ? { internalNotes: e.internalNotes || '' } : {}),
+        })),
+      },
+      resourceLinks: [
+        createResourceLink(`${RESOURCE_SCHEME}://bookshelf`, 'bookshelf', 'Bookshelf', 'Personal bookshelf'),
+      ],
+    });
+  }
+
+  if (name === 'search_site_content') {
+    const query = String(args.query || '').trim();
+    const limit = normalizeLimit(args.limit, 8, { min: 1, max: 25 });
+    const matches = await searchSiteContent({ query, limit, includeStatus: hasPrivateMcpAccess(context.headers) });
+
+    return createToolResult({
+      text: toMarkdownList('Search results', matches, (match) => `- [${match.title}](${match.uri}) [${match.type}]\n  ${match.excerpt}`),
+      structuredContent: {
+        query,
+        matches,
+      },
+      resourceLinks: matches.slice(0, 5).map((match) => createResourceLink(
+        match.uri,
+        `${match.type}_match`,
+        match.title,
+        `${match.type} match`,
+      )),
+    });
+  }
+
   const staticContext = await getStaticContext();
 
   if (name === 'get_profile_overview') {
@@ -2020,75 +2089,6 @@ async function callTool(name, args = {}, context = {}) {
           'Full blog post resource',
         ),
       ],
-    });
-  }
-
-  if (name === 'get_bookshelf') {
-    const limit = normalizeLimit(args.limit, 100, { min: 1, max: 500 });
-    const statusFilter = args.status || null;
-    const tagFilter = args.tag ? String(args.tag).trim().toLowerCase() : null;
-    const includePrivateNotes = normalizeBoolean(args.includePrivateNotes, false);
-
-    if (includePrivateNotes || statusFilter) {
-      ensurePrivateMcpAccess(context.headers);
-    }
-
-    const includeStatus = hasPrivateMcpAccess(context.headers);
-    let allEntries = await getBookshelfEntries({ includeStatus, includeInternalNotes: includePrivateNotes });
-
-    if (statusFilter) {
-      allEntries = allEntries.filter((e) => e.status === statusFilter);
-    }
-
-    if (tagFilter) {
-      allEntries = allEntries.filter((e) =>
-        (e.tags || []).some((t) => t.toLowerCase() === tagFilter)
-      );
-    }
-
-    const entries = allEntries.slice(0, limit);
-
-    return createToolResult({
-      text: renderBookshelfMarkdown(entries, { statusFilter, tagFilter, includeStatus, includePrivateNotes }),
-      structuredContent: {
-        totalCount: allEntries.length,
-        returnedCount: entries.length,
-        ...(includeStatus ? { statusFilter } : {}),
-        tagFilter,
-        includePrivateNotes,
-        entries: entries.map((e) => ({
-          id: e.id,
-          title: e.title,
-          author: e.author,
-          ...(includeStatus ? { status: e.status } : {}),
-          isOnline: e.isOnline,
-          tags: e.tags || [],
-          ...(includePrivateNotes ? { internalNotes: e.internalNotes || '' } : {}),
-        })),
-      },
-      resourceLinks: [
-        createResourceLink(`${RESOURCE_SCHEME}://bookshelf`, 'bookshelf', 'Bookshelf', 'Personal bookshelf'),
-      ],
-    });
-  }
-
-  if (name === 'search_site_content') {
-    const query = String(args.query || '').trim();
-    const limit = normalizeLimit(args.limit, 8, { min: 1, max: 25 });
-    const matches = await searchSiteContent({ query, limit, includeStatus: hasPrivateMcpAccess(context.headers) });
-
-    return createToolResult({
-      text: toMarkdownList('Search results', matches, (match) => `- [${match.title}](${match.uri}) [${match.type}]\n  ${match.excerpt}`),
-      structuredContent: {
-        query,
-        matches,
-      },
-      resourceLinks: matches.slice(0, 5).map((match) => createResourceLink(
-        match.uri,
-        `${match.type}_match`,
-        match.title,
-        `${match.type} match`,
-      )),
     });
   }
 
